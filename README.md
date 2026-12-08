@@ -11,8 +11,32 @@ En base a los criterios del enunciado del proyecto, se cumplieron los siguientes
 - La aplicación de Python permite enviar letras desde la PC y visualizar los eventos recibidos desde la FPGA.
 - Los periféricos locales presentan el estado del juego mediante LCD, LEDs, display de siete segmentos y buzzer.
 
-## Arquitectura del sistema
+## Estructura del repositorio (Distribución de Folders)
 
+- `modulos/src/Juego/`: FSM del juego, validador de letras, ROM, LFSR, índice aleatorio y temporizador.
+- `modulos/src/Perifericos/`: LCD, botones, display de siete segmentos, LEDs, buzzer y contadores auxiliares.
+- `modulos/src/UART/`: transmisión, recepción, arbitraje, periférico y control de mensajes seriales.
+- `modulos/src/TOPS/`: módulos de integración de juego, periféricos, UART y top global.
+- `modulos/tb/`: bancos de prueba SystemVerilog para módulos individuales y niveles de integración.
+- `modulos/constraints/`: restricciones de pines y reloj para la Basys 3.
+- `pc_app.py`: aplicación de consola en Python para la comunicación UART.
+- `docs/diseno/`: diagramas y especificación de arquitectura del sistema.
+- `docs/informe/`: documento técnico final del proyecto.
+
+## Arquitectura del sistema
+### Módulos y Programas Principales
+Al contener una variedad de módulos y submódulos, para este trabajo se requiriró una estructura dividida. Quedando la siguiente distribución  
+- `TOP_GLOBAL.sv (Ubicado en modulos/src/TOPS/)`: integración del sistema completo.
+- `Top_Juego.sv (Ubicado en modulos/src/TOPS/)`: núcleo funcional del juego.
+- `FSM_Juego.sv (Ubicado en modulos/src/Juego/)`: máquina de estados principal.
+- `ROM.sv (Ubicado en modulos/src/Juego/)`: banco de palabras disponibles.
+- `Timer.sv (Ubicado en modulos/src/Juego/)`: temporizador por dificultad.
+- `UART_CONTROL.sv (Ubicado en modulos/src/TOPS/)`: enlace UART con la aplicación de PC.
+- `UART_EVENTOS.sv (Ubicado en modulos/src/TOPS/)`: detección y transmisión de eventos.
+- `TOP_LCD.sv (Ubicado en modulos/src/Perifericos/)`: control de presentación en LCD.
+- `pc_app.py`: terminal serial del jugador.
+
+### Integración TOP
 El top de integración es `modulos/src/TOPS/TOP_GLOBAL.sv`. Este módulo instancia los subsistemas principales:
 
 - `Top_Juego`: integra la máquina de estados, la ROM, la selección aleatoria, la validación y el temporizador.
@@ -20,6 +44,7 @@ El top de integración es `modulos/src/TOPS/TOP_GLOBAL.sv`. Este módulo instanc
 - `UART_CONTROL`: administra la recepción de letras y la transmisión de eventos.
 - `UART_EVENTOS`: detecta cambios de modo, aciertos, fallos y resultados finales.
 
+### Funciones del sistema
 La arquitectura separa claramente las funciones del sistema:
 
 - La FSM de `FSM_Juego.sv` gobierna la selección de dificultad, carga de palabra, validación de letras y condición de victoria o derrota.
@@ -46,9 +71,37 @@ Durante la partida se utilizan los siguientes periféricos:
 - **Buzzer:** genera retroalimentación para aciertos, fallos y resultados finales.
 - **UART:** intercambia letras y eventos entre la FPGA y la PC.
 
+## Aplicación de PC
+
+La aplicación `pc_app.py` muestra los puertos serie disponibles, permite conectar uno a la FPGA y recibe letras mayúsculas desde la consola. Antes de enviarlas, convierte la entrada a mayúscula y valida que sea un único carácter A-Z.
+
+Requisitos:
+
+- Python 3.
+- Biblioteca `pyserial`.
+- Conexión USB-UART de la Basys 3.
+
+```bash
+python -m pip install pyserial
+python pc_app.py
+```
+
+Al ejecutar la aplicación se puede seleccionar el puerto COM/TTY correspondiente. Para cerrar la sesión, introduzca `salir` o use Ctrl+C.
+
+## Ejecución Del Proyecto con Basys 3 Vía Vivado
+Para ejecutar el diseño físico con Vivado, realizar lo siguiente:
+
+1. Crear un proyecto para la Basys 3 con el modelo XC7A35T (O en su defecto configurar el apartado de board en Basys 3).
+2. Agregar todos los archivos `.sv` de `modulos/src` al proyecto.
+3. Seleccionar `TOP_GLOBAL.sv` como módulo top.
+4. Agregar `modulos/constraints/Basys-3-Master.xdc` como archivo de restricciones.
+5. Sintetizar, implementar y generar el archivo de configuración.
+6. Conectar la Basys 3 al PC mediante el puerto USB-UART y ejecutar `pc_app.py`.
+
+Los bancos de prueba pueden ejecutarse con un simulador compatible con SystemVerilog desde `modulos/tb/`.
+
 
 ## Demostraciones
+Se adjunta por fines de defensa del proyecto una [Demostración y explicación del código utilizado](https://youtu.be/8PXXbEcNKPs).
 
-[Demostración y explicación del código utilizado](https://youtu.be/8PXXbEcNKPs)
-
-[Demostración funcional de la FPGA y periféricos en juego](https://youtu.be/hoVYSvu8pEc)
+Como ejemplo de funcionalidad, se adjunta una [Demostración funcional de la FPGA y periféricos en juego](https://youtu.be/hoVYSvu8pEc).
