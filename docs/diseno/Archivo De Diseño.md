@@ -455,9 +455,9 @@ El módulo permite que solo un tono esté activo a la vez y devuelve la salida `
 
 El módulo `status_led` utiliza una entrada de dos bits (`game_state`) para indicar visualmente el estado general del juego mediante un banco de 16 LEDs. En el estado de selección de modo se enciende `led[0]`, durante la partida se enciende `led[1]` y al mostrar el resultado final se enciende `led[2]`. Los demás LEDs permanecen apagados.
 
-<img width="496" height="236" alt="Captura de pantalla 2026-09-16 182409" src="https://github.com/user-attachments/assets/2a6d204c-6a2b-467c-ad1d-08e918388c09" />
+<img width="1456" height="679" alt="Captura de pantalla 2026-12-08 172206" src="https://github.com/user-attachments/assets/99fef334-acce-47aa-9f3e-e6f947add551" />
 
-Diagrama tercer nivel buzzer.
+Diagrama cuarto  nivel buzzer.
 
 
 ------------------------------------------------------------
@@ -473,7 +473,8 @@ A continuación se procede con el diagrama de cuarto nivel del buzzer:
 A) Nombre del módulo: buzzer_driver
 
 B) Diagrama modular:
-<img width="496" height="236" alt="Captura de pantalla 2026-09-16 182409" src="https://github.com/user-attachments/assets/2a6d204c-6a2b-467c-ad1d-08e918388c09" />
+
+<img width="1456" height="679" alt="Captura de pantalla 2026-12-08 172206" src="https://github.com/user-attachments/assets/6e4e65e7-3630-481f-b356-ce322793d76b" />
 
 
 c) Objetivo: Generar una onda cuadrada de frecuencia y duración distintas según el evento del juego recibido (letra correcta, letra incorrecta, victoria, derrota), para alimentar un buzzer pasivo.
