@@ -5,17 +5,189 @@
   <img src="./Imagenes/DiagramaNivel-N1.svg" alt="Diagrama de Bloques de Primer Nivel" width="75%" />
 </p>
 
+
+**Objetivo**: Proveer una plataforma digital interactiva que ejecute la lógica completa del juego de Ahorcado y coordine la comunicación con el usuario.
+
+**Entradas**:
+
+-CLK (reloj del sistema, 100 MHz).
+
+-RST (señal de reinicio general).
+
+-VDC (alimentación de la tarjeta).
+
+Referencia / Mandos (en este contexto, pulsaciones de botones físicos: BTN_SEL, BTN_OK).
+
+**Salidas**:
+
+-i(t) /  datos seriales UART enviados a la PC.
+
+-Indicadores (señales hacia el LCD, displays de 7 segmentos y buzzer).
+
+**Explicación general**: El sistema representa la tarjeta FPGA como el núcleo que concentra toda la inteligencia del juego. Recibe comandos locales a través de botones y comandos remotos a través de una PC, procesa la lógica del Ahorcado y devuelve la retroalimentación visual (LCD, 7-seg) y sonora (Buzzer).
+
+---
+
 ### Diagrama de Segundo Nivel
 
 <p align="center">
   <img src="./Imagenes/DiagramaNivel-N2.svg" alt="Diagrama de Bloques de Segundo Nivel" width="75%" />
 </p>
 
+--Bloque: Interfaz de usuario
+
+**Objetivo**: Gestionar la entrada de datos por parte del jugador y la visualización local del estado del juego.
+
+**Entradas**: CLK, RST, pulsaciones de botones físicos.
+
+**Salidas**: Señales de control hacia el bloque de Control Digital; datos para los displays y LCD.
+
+**Explicación general**: Agrupa los periféricos de interacción física (botones, LCD, displays de 7 segmentos). Traduce los pulsos eléctricos en señales lógicas y muestra el estado del juego de forma local.
+
+--Bloque: Control Digital
+
+**Objetivo**: Ejecutar la máquina de estados principal, la lógica de validación de palabras, el temporizador y el protocolo de comunicación.
+
+**Entradas**: Señales de la interfaz de usuario, datos recibidos por UART (desde la PC), CLK, RST.
+
+**Salidas**: Señales de control hacia la interfaz, datos para transmitir por UART, activación de sonido.
+
+**Explicación general**: Es el "cerebro" de la FPGA. Aquí se aloja la FSM (Máquina de Estados Finitos), el generador pseudoaleatorio (LFSR) y la ROM de palabras. Toma todas las decisiones lógicas del juego.
+
+Bloque: Accionamiento y puente H
+
+**Objetivo**: (Para este proyecto) Actuar como la interfaz de comunicación remota y acondicionamiento de señales externas.
+
+**Entradas**: Datos de transmisión UART del control digital; VDC.
+
+**Salidas**: Datos seriales hacia la PC (Aplicación Python).
+
+**Explicación general**: En el contexto del Ahorcado, este bloque abarca el transceptor UART y los drivers eléctricos necesarios para comunicar la FPGA con la computadora (actuando como puente entre ambos).
+
+--Bloque: Sensor de corriente y Carga RL
+
+**Objetivo**: (Para este proyecto) Representar el terminal remoto del jugador (PC) y la retroalimentación del entorno.
+
+**Entradas**: Datos seriales enviados desde la FPGA.
+
+**Salidas**: Letras ingresadas por el usuario (datos recibidos por la FPGA).
+
+**Explicación general**: Representa la Aplicación de PC en Python. Es la carga final del sistema de comunicación, la cual procesa los datos recibidos y genera la entrada del usuario (las letras a adivinar) que vuelven al sistema.
+
+
+---
+
 ### Diagrama de Tercer Nivel
 
 <p align="center">
   <img src="./Imagenes/DiagramaNivel-N3.svg" alt="Diagrama de Bloques de Tercer Nivel" width="75%" />
 </p>
+
+
+En este nivel se detalla la arquitectura interna del sistema de control. A diferencia de una arquitectura basada en software, la lógica del juego "Ahorcado" está implementada en hardware mediante una Máquina de Estados Finitos (FSM) que orquesta a los periféricos y módulos funcionales.
+
+A continuación, se detalla cada bloque que compone este nivel:
+
+--Bloque: FSM (Control Principal)
+
+**Objetivo**: Dirigir el flujo del juego (selección de modo, partida activa, fin de partida) y coordinar el intercambio de datos entre todos los módulos.
+
+**Entradas**: CLK, RESET, datos recibidos desde la PC (vía UART), señales de confirmación/selección (Botones), señal de tiempo agotado (Timer).
+
+**Salidas**: Señales de control para habilitar la ROM, el LFSR, el Timer y los módulos de visualización (LCD, Displays 7-Seg, Sistema de Sonido).
+
+**Explicación general**: Es el cerebro del sistema. Utiliza un diagrama de estados para validar letras, controlar los intentos y determinar el fin del juego. Gobierna cuándo se lee un carácter, cuándo se actualiza la pantalla y cuándo suena el buzzer.
+
+--Bloque: PC APP (Entorno Externo)
+
+**Objetivo**: Proveer la interfaz remota para que el jugador ingrese letras y visualice el estado del juego.
+
+**Entrada**s: Datos UART enviados desde la FPGA.
+
+**Salidas**: Letras ingresadas por el usuario (en formato ASCII).
+
+**Explicación genera**l: Aplicación en Python que actúa como terminal "tonta"; no tiene lógica de juego, solo se comunica con la FPGA.
+
+--Bloque: UART Wrapper / UART MM (Periférico Mapeado en Memoria)
+
+**Objetivo**: Adaptar la comunicación serial asíncrona al bus síncrono del sistema (32 bits).
+
+**Entradas**: Dato RX (desde la PC), write_enable (desde FSM).
+
+**Salidas**: Dato TX (hacia la PC), Dato RX (hacia la FSM).
+
+**Explicación general**: Recibe los bytes de la PC de forma serial y los entrega en paralelo a la FSM. Además, toma los datos que la FSM quiere enviar y los serializa hacia la PC.
+
+--Bloque: ROM (Banco de Palabras)
+
+**Objetivo**: Almacenar de forma permanente el diccionario de palabras secretas disponibles para el juego.
+
+**Entradas**: Índice de palabra (enviado por el LFSR).
+
+**Salidas**: Palabra seleccionada (hacia la FSM para su validación y comparación).
+
+**Explicación general**: Memoria de solo lectura sintetizable que contiene las cadenas de texto (palabras) que el juego puede elegir. No cambia durante la ejecución.
+
+--Bloque: LFSR (Generador Pseudoaleatorio)
+
+**Objetivo**: Generar un número pseudoaleatorio para seleccionar la palabra secreta de la ROM de forma impredecible para el jugador.
+
+**Entradas**: CLK, Habilitación (desde FSM).
+
+**Salidas**: Índice (dirección para la ROM).
+
+**Explicación general**: Utiliza registros de desplazamiento con retroalimentación lineal. Avanza cada vez que inicia una nueva partida para elegir una palabra distinta.
+
+--Bloque: Validación Letras
+
+**Objetivo**: Comparar la letra recibida por UART con las letras de la palabra secreta actual.
+
+**Entradas**: Palabra de la ROM, Letra de la PC.
+
+**Salidas**: Bandera de acierto/error, Posiciones a revelar.
+
+**Explicación general**: Lógica combinacional y secuencial que verifica si la letra ya fue adivinada, si está en la palabra y genera la nueva máscara de visualización (guiones y letras descubiertas).
+
+--Bloque: Timer (Temporizador)
+
+**Objetivo**: Llevar la cuenta regresiva del tiempo límite de la partida (60s fácil / 45s difícil).
+
+**Entradas**: CLK, Reset (desde FSM).
+
+**Salida**: Tiempo restante (hacia Displays), Time_out (hacia FSM).
+
+**Explicación general**: Un contador descendente. Cuando llega a cero, envía una señal a la FSM para declarar la derrota por tiempo.
+
+--Bloques de Salida: LCD, Displays 7-Segmentos y Sistema de Sonido
+
+**Objetivo**: Mostrar la interfaz de usuario y retroalimentar al jugador de forma visual y auditiva.
+
+**Entradas**: Datos y comandos de control (desde FSM).
+
+**Salidas**: Señales físicas (pines del LCD, señales de multiplexación para 7-seg, PWM para buzzer).
+
+**Explicación general**:
+
+---LCD: Muestra la palabra oculta/revelada y los intentos.
+
+---7-Segmentos: Muestra el tiempo restante y el contador de victorias.
+
+---Sistema de Sonido (Buzzer): Emite tonos distintos según si la letra fue correcta, incorrecta o si el juego terminó.
+
+-Bloque: Botones (Entrada de usuario local)
+
+**Objetivo**: Capturar las acciones del jugador (BTN_SEL, BTN_OK).
+
+**Entradas**: Pulsaciones físicas.
+
+**Salidas**: Señal limpia (sin rebotes) hacia la FSM.
+
+**Explicación general**: Permite alternar entre dificultad Fácil/Difícil y confirmar el inicio de la partida.
+
+**Explicación del sistema completo (Nivel 3)**:
+El sistema se inicializa esperando la selección de modo (FSM leyendo los Botones). Al confirmar con BTN_OK, la FSM habilita el LFSR, que genera una dirección para extraer una palabra de la ROM. Con la palabra en memoria, el Timer comienza la cuenta regresiva.
+Cuando la FSM detecta un dato disponible en el UART MM, toma la letra y la envía al bloque Validación Letras, que compara contra la palabra de la ROM. El resultado actualiza la FSM, que a su vez instruye al LCD para mostrar los aciertos, a los 7-Segmentos para mostrar el tiempo, y al Sistema de Sonido para dar retroalimentación. Si el tiempo llega a cero o se adivina la palabra, la FSM detiene el flujo y notifica por UART a la PC APP.
+
 
 
 ### PC App
