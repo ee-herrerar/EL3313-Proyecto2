@@ -19,6 +19,30 @@ También se incorporaron controles e indicadores locales aprovechando los perif�
 
 Las pruebas realizadas confirmaron el correcto funcionamiento conjunto del sistema, validando que cada una de las funciones del juego operara según lo planteado en los objetivos. El resultado final fue una implementación completa y funcional del juego, con un desempeño del 100 % durante las pruebas efectuadas.
 
+## Objetivos
+
+### Objetivo general
+
+Diseñar e implementar un sistema digital del juego Ahorcado sobre una FPGA Digilent Basys 3, utilizando SystemVerilog para desarrollar la lógica de control y los periféricos necesarios, e integrando una comunicación serial UART con una aplicación externa en Python que permita al usuario interactuar con el juego. El sistema debe gestionar de manera autónoma la selección de palabras, la validación de letras, el control del tiempo y los intentos disponibles, así como la presentación visual y auditiva del estado de la partida.
+
+### Objetivos específicos
+
+- Diseñar una arquitectura modular en SystemVerilog que permita dividir el sistema en bloques funcionales independientes, facilitando su implementación, simulación, depuración e integración.
+
+- Implementar la lógica de control del juego mediante una máquina de estados finitos, capaz de administrar la selección de dificultad, el inicio de la partida, la validación de letras y las condiciones de victoria o derrota.
+
+- Desarrollar un banco de palabras mediante una memoria de solo lectura (ROM) sintetizable y utilizar un generador pseudoaleatorio basado en registros de desplazamiento con retroalimentación lineal (LFSR) para seleccionar la palabra de cada partida.
+
+- Implementar una comunicación serial bidireccional mediante UART entre la FPGA y una aplicación en Python, permitiendo recibir las letras ingresadas por el usuario y transmitir las actualizaciones del estado del juego.
+
+- Diseñar e integrar los periféricos de visualización y retroalimentación, incluyendo el LCD compatible con HD44780, los displays de siete segmentos, los LED indicadores y el buzzer.
+
+- Implementar los mecanismos de temporización y conteo necesarios para controlar la duración de las partidas y limitar a seis la cantidad de letras incorrectas permitidas.
+
+- Verificar el funcionamiento individual y conjunto de los módulos mediante simulaciones autoverificables, comprobando las condiciones normales de operación y los casos relevantes del juego.
+
+---
+
 ## Introducción
 
 El objetivo de este proyecto es construir un sistema digital sobre FPGA capaz de reproducir el juego Ahorcado, aplicando en conjunto varios conceptos abordados durante el curso de diseño digital. El desarrollo permitió poner en práctica temas como máquinas de estados finitos, diseño RTL con SystemVerilog, temporizadores, memorias de solo lectura, comunicación serial UART, generación de señales y manejo de periféricos.
@@ -30,7 +54,7 @@ El jugador interactúa con el sistema a través de un computador conectado a la 
 El proyecto se desarrolló siguiendo una metodología modular, dividiendo el sistema en funciones independientes para simplificar su diseño, simulación, depuración e integración posterior. Este enfoque hizo posible verificar cada módulo de forma individual antes de unirlos en un solo sistema funcional. Como resultado se obtuvo una implementación completa del juego Ahorcado que satisfizo los objetivos planteados y operó correctamente durante las pruebas realizadas.
 
 
-## Fundamentación teórica
+## Fundamentación teórica (corregir uarth)
 ## Control del juego
 El control del juego se basa en una máquina de estados finitos que gobierna cada una de las etapas de la partida. En este proyecto, la FPGA recibe la señal de inicio, selecciona la dificultad, carga la palabra secreta, valida cada letra ingresada por el usuario y actualiza el estado del juego en función de los aciertos, errores y tiempo restante. La lógica de control mantiene un seguimiento permanente de variables como la palabra activa, el número de intentos, las letras ya utilizadas y la condición de victoria o derrota. Esta estructura es especialmente útil en sistemas digitales porque permite organizar el comportamiento del juego de forma determinista, evitando errores de sincronización y simplificando la depuración y la prueba de cada etapa.
 Además, el control del juego integra temporizadores y contadores para gestionar la duración de la partida y el conteo de fallos. El sistema compara continuamente la información recibida con la palabra almacenada y decide si la letra es válida, repetida o incorrecta. Cuando se cumple una condición de finalización, la máquina de estados activa la señal correspondiente para indicar el resultado final y reinicia el flujo para una nueva partida. En conjunto, esta lógica convierte la FPGA en el núcleo inteligente del sistema, responsable de ejecutar las reglas del juego y coordinar la interacción con los demás periféricos.
@@ -134,7 +158,7 @@ Los LED constituyen indicadores digitales simples que permiten representar visua
 
 En la FPGA, cada LED puede ser controlado mediante una salida digital del diseño RTL, En este proyecto, los LED se utilizan como indicadores del estado del juego. De acuerdo con el estado actual de la máquina de control, la FPGA puede modificar las señales de los LED para proporcionar información visual al usuario. Esto permite diferenciar situaciones como la selección de modo, una partida activa o el resultado final de la partida. La utilización de los LED complementa los demás indicadores locales del proyecto. Mientras que el display de siete segmentos permite presentar información numérica y el buzzer proporciona información mediante sonido, los LED permiten representar de manera directa el estado general del sistema.
 
-## Resultados
+## Presentacion de resultados (añadir forma de ondas)
 
 ### Simulación autoverificable
 
@@ -422,6 +446,7 @@ TODAS LAS PRUEBAS PASARON
 ==================================
 ```
 
+## Analisis de resultados 
 
 ## Conclusión
 
@@ -440,6 +465,8 @@ El proyecto también evidenció la importancia de trabajar con un único reloj d
 Una de las lecciones más importantes fue reconocer la necesidad de validar no solo el funcionamiento aislado de cada módulo, sino también su interacción con el resto del sistema: un bloque puede operar sin problemas por sí solo y aun así fallar durante la integración si sus señales, tiempos o condiciones de operación no coinciden con lo que esperan los demás módulos.
 
 En definitiva, este proyecto permitió afianzar conocimientos de diseño digital, máquinas de estados, contadores, comunicación UART, generación de señales y desarrollo RTL, además de resaltar la relevancia de realizar pruebas progresivas a lo largo de todo el proceso de diseño. Los resultados obtenidos confirman que la integración de estos elementos condujo a un sistema completo y funcional para el juego Ahorcado.
+
+## Análisis 
 
 ### Fuentes
 [1]   David Harris y Sarah Harris. Digital Design and Computer Architecture. RISC-V
