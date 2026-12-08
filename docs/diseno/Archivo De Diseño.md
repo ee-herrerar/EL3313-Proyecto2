@@ -472,3 +472,100 @@ Este módulo permite la lectura y escritura de los registros para conectar el m�
 El módulo `Botones` recibe las entradas físicas de los botones de selección (`BTN_SEL`) y confirmación (`BTN_OK`). Antes de generar las señales de control, las entradas pasan por una etapa de sincronización para reducir el riesgo de metaestabilidad y por un filtro antirrebote implementado mediante el módulo `Debouncer`.
 
 Después del filtrado, el módulo detecta el flanco de subida de cada botón y genera un pulso de un ciclo de reloj. Las salidas `btn_sel_pulsado` y `btn_ok_pulsado` corresponden, respectivamente, a los botones de selección y confirmación.
+
+## Estrategia de implementación
+
+El desarrollo del sistema se plantea mediante una metodología modular e incremental. Esta estrategia permite implementar y verificar cada subsistema de manera independiente antes de realizar la integración completa en la FPGA. De esta forma, se facilita la identificación de errores y se reduce la complejidad de depuración durante las etapas de integración.
+
+La implementación se divide en las siguientes etapas:
+
+### 1. Diseño de la arquitectura general
+
+Inicialmente se define la arquitectura del sistema y la distribución de responsabilidades entre los diferentes subsistemas. Se identifican las interfaces entre la lógica principal del juego, el módulo de comunicación UART, la aplicación de PC y los periféricos físicos de la FPGA.
+
+A partir de esta arquitectura se establecen los diagramas de bloques de primer, segundo y tercer nivel, que permiten representar progresivamente la estructura y las conexiones del diseño.
+
+### 2. Implementación de la lógica principal del juego
+
+Se desarrolla el subsistema encargado de administrar las reglas del Ahorcado. Para ello, se implementan la máquina de estados principal, la ROM de palabras, el generador pseudoaleatorio LFSR, el selector de índices, el comparador de letras y el temporizador.
+
+La implementación debe permitir seleccionar la dificultad, obtener una palabra, procesar las letras ingresadas, actualizar los intentos disponibles y determinar las condiciones de victoria o derrota.
+
+### 3. Implementación de la comunicación UART
+
+Se desarrolla la interfaz de comunicación serial entre la FPGA y la aplicación de PC. Esta etapa comprende los módulos de transmisión y recepción, el generador de baudios, la interfaz de registros y los módulos de control de mensajes y eventos.
+
+Se establece una velocidad de comunicación de 115200 baudios y se define el intercambio de información necesario para recibir letras desde la aplicación y transmitir los eventos del juego hacia la computadora.
+
+### 4. Implementación de los periféricos
+
+Se desarrollan los módulos encargados de interactuar con los dispositivos físicos de la Basys 3. Se incluyen el controlador LCD, los displays de siete segmentos, los LEDs, el buzzer y el procesamiento de los botones.
+
+Cada periférico debe contar con una interfaz definida para recibir la información correspondiente desde la lógica principal y mostrar o representar el estado del juego.
+
+### 5. Desarrollo de la aplicación de PC
+
+Se implementa una aplicación en Python encargada de proporcionar la interfaz de interacción con el jugador. Esta aplicación permite ingresar letras, establecer la comunicación serial con la FPGA y mostrar los mensajes recibidos durante el desarrollo de la partida.
+
+También se contempla la validación de las entradas del usuario para evitar el envío de caracteres que no correspondan a las condiciones establecidas por el juego.
+
+### 6. Integración del sistema
+
+Una vez desarrollados los subsistemas, se realiza su conexión mediante las interfaces previamente definidas. Se integran la lógica principal del juego, la comunicación UART, los periféricos y la aplicación de PC.
+
+En esta etapa se verifica especialmente la correcta transferencia de información entre módulos, la sincronización de las señales de control y la correspondencia entre los eventos del juego y las acciones realizadas por los periféricos.
+
+### 7. Validación final
+
+Finalmente, se realizan pruebas de funcionamiento sobre el sistema integrado. Se comprueba que el jugador pueda desarrollar una partida completa desde la aplicación de PC, que la FPGA procese correctamente las letras recibidas y que los periféricos representen los estados y resultados correspondientes.
+
+Las pruebas se complementan con simulaciones de los módulos individuales y testbenches autoverificables, permitiendo comprobar tanto el comportamiento interno como la integración general del diseño.
+
+## Plan de pruebas y validación
+
+La validación del sistema se organiza en dos niveles: pruebas individuales de los módulos y pruebas de integración. Las primeras permiten comprobar el funcionamiento de cada bloque de manera independiente, mientras que las segundas verifican que los subsistemas intercambien correctamente la información durante una partida completa.
+
+### 1. Pruebas de los módulos individuales
+
+| Módulo | Prueba | Resultado esperado |
+|---|---|---|
+| ROM | Aplicar diferentes valores de `word_index`. | Entregar la palabra correspondiente y su longitud correcta. |
+| LFSR | Observar la secuencia generada después del reinicio. | Generar una secuencia pseudoaleatoria que no permanezca bloqueada en cero. |
+| Random_index | Probar la selección en modo fácil y difícil. | Obtener índices válidos para la dificultad seleccionada. |
+| LetraVali | Comparar letras presentes y ausentes en una palabra. | Indicar correctamente los aciertos y las posiciones coincidentes. |
+| Timer | Iniciar partidas en ambas dificultades. | Cargar 60 segundos en fácil y 45 segundos en difícil, y activar `TimeOut` al llegar a cero. |
+| FSM del juego | Aplicar diferentes secuencias de entradas. | Realizar correctamente las transiciones entre selección, partida, comprobación y resultado. |
+| UART_RX | Enviar tramas seriales con diferentes caracteres. | Recuperar correctamente los bytes recibidos. |
+| UART_TX | Solicitar la transmisión de diferentes bytes. | Generar tramas seriales válidas. |
+| UART_PERIPH | Realizar operaciones de lectura y escritura. | Acceder correctamente a los registros de la interfaz. |
+| Display7seg | Aplicar diferentes valores BCD. | Mostrar correctamente los dígitos mediante multiplexación. |
+| Buzzer | Activar las entradas correspondientes a cada evento. | Generar los tonos y duraciones establecidos. |
+| status_led | Aplicar los diferentes estados del juego. | Encender el indicador correspondiente a cada fase. |
+| LCD | Enviar comandos y caracteres de escritura. | Inicializar correctamente la pantalla y mostrar la información solicitada. |
+| Botones | Aplicar pulsaciones con rebote. | Generar un único pulso de control por pulsación válida. |
+
+### 2. Pruebas de integración
+
+Una vez verificados los módulos individuales, se realizan pruebas para comprobar el funcionamiento conjunto de los subsistemas.
+
+| Prueba | Procedimiento | Resultado esperado |
+|---|---|---|
+| Selección de dificultad | Iniciar el juego y seleccionar cada dificultad. | Configurar correctamente el modo fácil o difícil y mostrar la selección en el LCD. |
+| Selección de palabra | Iniciar una partida en cada dificultad. | Obtener una palabra válida de la ROM de acuerdo con el modo seleccionado. |
+| Letra correcta | Enviar una letra que aparezca en la palabra seleccionada. | Revelar todas las coincidencias y actualizar los intentos restantes. |
+| Letra incorrecta | Enviar una letra que no aparezca en la palabra. | Incrementar el contador de fallos y actualizar los indicadores correspondientes. |
+| Letra repetida | Enviar nuevamente una letra previamente procesada. | Ignorar la repetición sin penalizar al jugador. |
+| Victoria | Ingresar todas las letras necesarias para completar la palabra. | Finalizar la partida y mostrar el mensaje de victoria. |
+| Derrota | Acumular seis letras incorrectas. | Finalizar la partida y mostrar el mensaje de derrota. |
+| Temporizador | Mantener una partida activa hasta agotar el tiempo. | Finalizar la partida cuando el contador llegue a cero. |
+| Comunicación UART | Intercambiar letras y mensajes entre la aplicación de PC y la FPGA. | Recibir correctamente las entradas y mostrar los eventos correspondientes. |
+| Periféricos | Ejecutar diferentes eventos durante una partida. | Actualizar correctamente el LCD, los displays, los LEDs y el buzzer. |
+| Reinicio | Reiniciar el juego después de una partida finalizada. | Regresar al estado de selección de dificultad y permitir una nueva partida. |
+
+### 3. Criterios de aceptación
+
+Se considera que una prueba es satisfactoria cuando el módulo o sistema produce el comportamiento esperado para las entradas aplicadas y no presenta errores en las condiciones verificadas.
+
+Para las pruebas individuales se comprueba la correspondencia entre las entradas, las salidas y las transiciones de estado. Para las pruebas de integración se verifica que la información se transmita correctamente entre la FPGA, sus periféricos y la aplicación de PC.
+
+La validación se respalda mediante simulaciones, testbenches autoverificables, observación de señales y pruebas funcionales sobre la tarjeta Basys 3. Los resultados obtenidos se documentan mediante mensajes de aprobación, formas de onda y evidencias de funcionamiento, según corresponda.
