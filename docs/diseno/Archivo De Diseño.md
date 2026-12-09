@@ -2,19 +2,72 @@
 ---
 ### Diagrama de primer nivel
 <p align="center">
-  <img src="./Imagenes/DiagramaNivel-N1.svg" alt="Diagrama de Bloques de Primer Nivel" width="75%" />
+  <img src="./Imagenes/P2C-DN1.png" alt="Diagrama de Bloques de Primer Nivel" width="75%" />
 </p>
 
 
-El objetivo de este nivel es proveer una plataforma digital interactiva que ejecute la lógica completa del juego de Ahorcado y coordine la comunicación con el usuario. Para ello, la tarjeta FPGA, núcleo que concentra toda la inteligencia del juego, recibe CLK (reloj del sistema, 100 MHz), RST (señal de reinicio general), pulsaciones de los botones físicos BTN_SEL y BTN_OK, y datos seriales enviados desde la PC. Procesa la lógica del juego y genera datos seriales UART hacia la PC, además de señales para los indicadores (LCD, displays de 7 segmentos y buzzer) y retroalimentación visual y sonora.
+##### Objetivo del bloque general
+
+Implementar el juego de Ahorcado en la FPGA Basys 3, concentrando en ella la lógica de la partida y coordinando la interacción local con la comunicación serial con la aplicación de PC.
+
+##### Entradas
+
+| Entrada | Origen | Función |
+|---|---|---|
+| CLK | Oscilador de la Basys 3 | Reloj principal de 100 MHz del sistema. |
+| RST | Señal de reinicio de la FPGA | Inicializa el sistema y la lógica de la partida. |
+| BTN_SEL y BTN_OK | Pulsadores de la Basys 3 | Permiten seleccionar la dificultad y confirmar el inicio de la partida. |
+| UART RX | Aplicación de PC | Recibe las letras enviadas al juego. |
+
+##### Salidas
+
+| Salida | Destino | Función |
+|---|---|---|
+| UART TX | Aplicación de PC | Envía mensajes con el estado y los resultados de la partida. |
+| LCD | Pantalla LCD | Muestra información de la partida, como la palabra y los intentos. |
+| Display de 7 segmentos | Basys 3 | Presenta información numérica del juego, incluido el tiempo y el contador de victorias. |
+| LED | Basys 3 | Indica estados de la partida. |
+| Buzzer | Basys 3 | Proporciona retroalimentación sonora durante el juego. |
+
+##### Explicación general
+
+El diagrama de primer nivel representa el sistema completo como una FPGA que ejecuta la lógica del Ahorcado. El jugador puede seleccionar la dificultad e iniciar la partida mediante los pulsadores, mientras que ingresa letras y recibe mensajes mediante la aplicación de PC conectada por UART. La FPGA administra la partida y actualiza los periféricos locales, sin detallar todavía la organización interna de sus módulos.
 
 ---
 
 ### Diagrama de Segundo Nivel
 
 <p align="center">
-  <img src="./Imagenes/DiagramaNivel-N2.svg" alt="Diagrama de Bloques de Segundo Nivel" width="75%" />
+  <img src="./Imagenes/P2C-DN2.png" alt="Diagrama de Bloques de Segundo Nivel" width="75%" />
 </p>
+
+##### Objetivo del bloque general
+
+Descomponer el sistema en bloques funcionales que separan la interacción local, el control del juego, la comunicación UART y la aplicación de PC.
+
+##### Entradas
+
+| Entrada | Origen | Función |
+|---|---|---|
+| CLK | Oscilador de la Basys 3 | Sincroniza los módulos digitales del sistema. |
+| RST | Señal de reinicio de la FPGA | Inicializa el control del juego y los periféricos. |
+| BTN_SEL y BTN_OK | Interfaz de usuario local | Permiten seleccionar la dificultad y confirmar el inicio de la partida. |
+| Datos UART RX | Aplicación de PC, a través del bloque de Comunicación UART | Entrega al Control Digital las letras recibidas. |
+
+##### Salidas
+
+| Salida | Destino | Función |
+|---|---|---|
+| Datos UART TX | Aplicación de PC, a través del bloque de Comunicación UART | Transmite mensajes generados por el Control Digital. |
+| Señales de visualización | LCD y display de 7 segmentos de la interfaz de usuario | Presentan información del estado de la partida. |
+| Señal de sonido | Buzzer de la interfaz de usuario | Emite retroalimentación sonora asociada al juego. |
+| Señales de estado | LED de la Basys 3 | Indican estados de la partida. |
+
+##### Explicación general
+
+En el segundo nivel, la FPGA se organiza en una Interfaz de usuario, un bloque de Control Digital y un bloque de Comunicación UART, conectados con la aplicación de PC. La interfaz agrupa la interacción y la presentación local; el Control Digital ejecuta la lógica de la partida; y la Comunicación UART intercambia datos con la aplicación. La aplicación funciona como terminal para el jugador, mientras que las reglas del juego permanecen en la FPGA.
+
+#### Descripción de los bloques
 
 #### Bloque: Interfaz de usuario
 
@@ -38,11 +91,38 @@ Este bloque representa la aplicación de PC en Python, que actúa como terminal 
 ### Diagrama de Tercer Nivel
 
 <p align="center">
-  <img src="./Imagenes/DiagramaNivel-N3.svg" alt="Diagrama de Bloques de Tercer Nivel" width="75%" />
+  <img src="./Imagenes/P2C-DN3.png" alt="Diagrama de Bloques de Tercer Nivel" width="75%" />
 </p>
 
 
-En este nivel se detalla la arquitectura interna del sistema de control. A diferencia de una arquitectura basada en software, la lógica del juego "Ahorcado" está implementada en hardware mediante una Máquina de Estados Finitos (FSM) que orquesta a los periféricos y módulos funcionales.
+##### Objetivo del bloque general
+
+Detallar la arquitectura interna del Control Digital y mostrar cómo la FSM coordina los módulos que seleccionan la palabra, validan las letras, controlan el tiempo y actualizan las interfaces del juego.
+
+##### Entradas
+
+| Entrada | Origen | Función |
+|---|---|---|
+| CLK | Oscilador de la Basys 3 | Sincroniza la FSM y los módulos secuenciales. |
+| RESET | Señal de reinicio | Lleva la FSM y los módulos al estado inicial. |
+| BTN_SEL y BTN_OK | Bloque de Botones | Permiten seleccionar la dificultad y confirmar el inicio de la partida. |
+| Datos UART RX | UART Wrapper / UART MM | Proporciona a la FSM las letras recibidas desde la aplicación de PC. |
+| `TimeOut` | Timer | Informa a la FSM que el tiempo de la partida llegó a cero. |
+
+##### Salidas
+
+| Salida | Destino | Función |
+|---|---|---|
+| Índice de palabra | ROM | Selecciona la palabra que se utilizará en la partida. |
+| Palabra y letra recibida | Bloque Validación Letras | Permite determinar si la letra ingresada coincide con la palabra secreta. |
+| Señales de control y estado | Timer, LCD, displays, sistema de sonido y LED | Controlan el tiempo y actualizan los indicadores según el desarrollo de la partida. |
+| Datos UART TX | UART Wrapper / UART MM y aplicación de PC | Notifica el estado y el resultado de la partida. |
+
+##### Explicación general
+
+La lógica del juego está implementada en hardware y coordinada por una Máquina de Estados Finitos (FSM). La FSM procesa las entradas de los botones y de UART, obtiene una palabra de la ROM mediante el LFSR y utiliza el bloque de Validación Letras para evaluar cada intento. También coordina el Timer y los módulos de salida para reflejar el avance y el resultado de la partida.
+
+#### Descripción de los bloques
 
 A continuación, se detalla cada bloque que compone este nivel:
 
