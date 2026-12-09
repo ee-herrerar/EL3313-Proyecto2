@@ -485,7 +485,7 @@ Asignación sugerida (documentar en el informe si se cambia):
 Cada entrada de dígito es un valor BCD de 0 a 9 (4 bits).
 `seg[6:0] = {g,f,e,d,c,b,a}`, activo en bajo (patrón estándar de ánodo común). `dp` se deja siempre apagado (activo en bajo -> `1`).
 
-<img width="1026" height="415" alt="Captura de pantalla 2026-09-16 180624" src="https://github.com/user-attachments/assets/baa5b6f9-7490-4831-9d48-fcf6db43c812" />
+<img width="1026" height="415" alt="Captura de pantalla 2026-09-16 180624" src="./Imagenes/DD001.png" />
 Diagrama de tercer nivel.
 
 ---
@@ -495,7 +495,7 @@ a) Nombre del módulo: seven_seg_mux
 
 b) Diagrama modular:
 
-<img width="1026" height="415" alt="Captura de pantalla 2026-09-16 180624" src="https://github.com/user-attachments/assets/baa5b6f9-7490-4831-9d48-fcf6db43c812" />
+<img width="1026" height="415" alt="Captura de pantalla 2026-09-16 180624" src="./Imagenes/DD001.png" />
 
 
 C) Objetivo: Multiplexar cuatro dígitos BCD sobre el único bus de segmentos y las cuatro líneas de ánodo de los displays físicos de la Basys3, refrescando a una tasa suficientemente alta para que el ojo humano perciba los cuatro dígitos encendidos de forma simultánea.
@@ -523,7 +523,19 @@ g) Explicación de funcionamiento: Un contador de refresco genera un pulso de ha
 
 h) Diseño: Este es el único bloque puramente combinacional de diseño propio del módulo (el resto son contadores y un multiplexor estándar). Segmentos activos en bajo, orden `seg = {g,f,e,d,c,b,a}`:
 
-<img width="415" height="483" alt="Captura de pantalla 2026-09-16 182059" src="https://github.com/user-attachments/assets/bc659bbe-f4e5-4cb4-a1a1-466ded5da806" />
+| BCD | seg[6:0] (gfedcba) |
+| :--- | :--- |
+| 0000 | 1000000 |
+| 0001 | 1111001 |
+| 0010 | 0100100 |
+| 0011 | 0110000 |
+| 0100 | 0011001 |
+| 0101 | 0010010 |
+| 0110 | 0000010 |
+| 0111 | 1111000 |
+| 1000 | 0000000 |
+| 1001 | 0010000 |
+| otro (10-15) | 1111111 (apagado) |
 
 No requiere simplificación booleana adicional: es una ROM combinacional de 10 entradas válidas, implementada como case en SystemVerilog; el sintetizador la mapea directamente a LUTs.
 
@@ -541,14 +553,38 @@ El módulo permite que solo un tono esté activo a la vez y devuelve la salida `
 
 El módulo `status_led` utiliza una entrada de dos bits (`game_state`) para indicar visualmente el estado general del juego mediante un banco de 16 LEDs. En el estado de selección de modo se enciende `led[0]`, durante la partida se enciende `led[1]` y al mostrar el resultado final se enciende `led[2]`. Los demás LEDs permanecen apagados.
 
-<img width="1456" height="679" alt="Captura de pantalla 2026-12-08 172206" src="https://github.com/user-attachments/assets/99fef334-acce-47aa-9f3e-e6f947add551" />
+<img width="1456" height="679" alt="Captura de pantalla 2026-12-08 172206" src="./Imagenes/DD002.png" />
 
 Diagrama de cuarto nivel del buzzer.
 
 
 ---
+```mermaid
+flowchart LR
+    in1[ ] -->|game_state| comp00["Comparador 00<br/><b>=</b>"]
+    comp00 -->|"Led[0]"| out1[ ]
 
-<img width="270" height="222" alt="Captura de pantalla 2026-09-16 182416" src="https://github.com/user-attachments/assets/8265f647-53bd-4cef-90d6-a7638f443d8c" />
+    style in1 fill:none,stroke:none
+    style out1 fill:none,stroke:none
+```
+
+```mermaid
+flowchart LR
+    in2[ ] -->|game_state| comp01["Comparador 01<br/><b>=</b>"]
+    comp01 -->|"Led[1]"| out2[ ]
+
+    style in2 fill:none,stroke:none
+    style out2 fill:none,stroke:none
+```
+
+```mermaid
+flowchart LR
+    in3[ ] -->|game_state| comp10["Comparador 10<br/><b>=</b>"]
+    comp10 -->|"Led[2]"| out3[ ]
+
+    style in3 fill:none,stroke:none
+    style out3 fill:none,stroke:none
+```
 
 Diagrama de tercer nivel de los LED.
 
@@ -560,7 +596,7 @@ A) Nombre del módulo: buzzer_driver
 
 B) Diagrama modular:
 
-<img width="1456" height="679" alt="Captura de pantalla 2026-12-08 172206" src="https://github.com/user-attachments/assets/6e4e65e7-3630-481f-b356-ce322793d76b" />
+<img width="1456" height="679" alt="Captura de pantalla 2026-12-08 172206" src="./Imagenes/DD002.png" />
 
 
 c) Objetivo: Generar una onda cuadrada de frecuencia y duración distintas según el evento del juego recibido (letra correcta, letra incorrecta, victoria, derrota), para alimentar un buzzer pasivo.
@@ -594,7 +630,12 @@ h) Diseño: Este bloque no tiene lógica combinacional de diseño propio que ame
 
 `duración (ciclos) = CLK_FREQ_HZ × (duración_ms / 1000)`
 
-<img width="596" height="225" alt="Captura de pantalla 2026-09-16 183833" src="https://github.com/user-attachments/assets/5baf08f6-7f79-41f5-9917-4cdd32c70d73" />
+| Evento | Frecuencia | Duración | Semiperiodo @100MHz | Duración @100MHz |
+| :--- | :--- | :--- | :--- | :--- |
+| Correcto | 1000 Hz | 100 ms | 50 000 ciclos | 10 000 000 ciclos |
+| Incorrecto | 300 Hz | 150 ms | 166 667 ciclos | 15 000 000 ciclos |
+| Victoria | 800 Hz | 500 ms | 62 500 ciclos | 50 000 000 ciclos |
+| Derrota | 200 Hz | 500 ms | 250 000 ciclos | 50 000 000 ciclos |
 
 ---
 
@@ -604,7 +645,32 @@ a) Nombre del módulo: status_led
 
 b) Diagrama modular:
 
-<img width="270" height="222" alt="Captura de pantalla 2026-09-16 182416" src="https://github.com/user-attachments/assets/8265f647-53bd-4cef-90d6-a7638f443d8c" />
+```mermaid
+flowchart LR
+    in1[ ] -->|game_state| comp00["Comparador 00<br/><b>=</b>"]
+    comp00 -->|"Led[0]"| out1[ ]
+
+    style in1 fill:none,stroke:none
+    style out1 fill:none,stroke:none
+```
+
+```mermaid
+flowchart LR
+    in2[ ] -->|game_state| comp01["Comparador 01<br/><b>=</b>"]
+    comp01 -->|"Led[1]"| out2[ ]
+
+    style in2 fill:none,stroke:none
+    style out2 fill:none,stroke:none
+```
+
+```mermaid
+flowchart LR
+    in3[ ] -->|game_state| comp10["Comparador 10<br/><b>=</b>"]
+    comp10 -->|"Led[2]"| out3[ ]
+
+    style in3 fill:none,stroke:none
+    style out3 fill:none,stroke:none
+```
 
 c) Objetivo: indicar, mediante un LED distinto y de forma mutuamente excluyente, en cuál de las tres fases se encuentra el sistema: selección de modo, partida activa o resultado final.
 
@@ -629,7 +695,12 @@ g) Explicación de funcionamiento: tres comparadores combinacionales evalúan en
 
 h) 
 
-<img width="597" height="219" alt="Captura de pantalla 2026-09-16 184250" src="https://github.com/user-attachments/assets/d98fee16-a407-42de-88bc-314821eea4b0" />
+| game_state | led[2] | led[1] | led[0] | Significado |
+| :--- | :--- | :--- | :--- | :--- |
+| 00 | 0 | 0 | 1 | Selección de modo |
+| 01 | 0 | 1 | 0 | Partida activa |
+| 10 | 1 | 0 | 0 | Resultado final |
+| 11 (no usado) | 0 | 0 | 1 | Cae en default (mismo que 00) |
 
 
 
