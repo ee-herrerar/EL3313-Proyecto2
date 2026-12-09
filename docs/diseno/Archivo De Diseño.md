@@ -6,25 +6,7 @@
 </p>
 
 
-**Objetivo**: Proveer una plataforma digital interactiva que ejecute la lógica completa del juego de Ahorcado y coordine la comunicación con el usuario.
-
-**Entradas**:
-
--CLK (reloj del sistema, 100 MHz).
-
--RST (señal de reinicio general).
-
--VDC (alimentación de la tarjeta).
-
-Referencia / Mandos (en este contexto, pulsaciones de botones físicos: BTN_SEL, BTN_OK).
-
-**Salidas**:
-
--i(t) /  datos seriales UART enviados a la PC.
-
--Indicadores (señales hacia el LCD, displays de 7 segmentos y buzzer).
-
-**Explicación general**: El sistema representa la tarjeta FPGA como el núcleo que concentra toda la inteligencia del juego. Recibe comandos locales a través de botones y comandos remotos a través de una PC, procesa la lógica del Ahorcado y devuelve la retroalimentación visual (LCD, 7-seg) y sonora (Buzzer).
+El objetivo de este nivel es proveer una plataforma digital interactiva que ejecute la lógica completa del juego de Ahorcado y coordine la comunicación con el usuario. Para ello, la tarjeta FPGA, núcleo que concentra toda la inteligencia del juego, recibe CLK (reloj del sistema, 100 MHz), RST (señal de reinicio general), pulsaciones de los botones físicos BTN_SEL y BTN_OK, y datos seriales enviados desde la PC. Procesa la lógica del juego y genera datos seriales UART hacia la PC, además de señales para los indicadores (LCD, displays de 7 segmentos y buzzer) y retroalimentación visual y sonora.
 
 ---
 
@@ -34,45 +16,21 @@ Referencia / Mandos (en este contexto, pulsaciones de botones físicos: BTN_SEL,
   <img src="./Imagenes/DiagramaNivel-N2.svg" alt="Diagrama de Bloques de Segundo Nivel" width="75%" />
 </p>
 
---Bloque: Interfaz de usuario
+#### Bloque: Interfaz de usuario
 
-**Objetivo**: Gestionar la entrada de datos por parte del jugador y la visualización local del estado del juego.
+Este bloque gestiona la entrada de datos del jugador y la visualización local del estado del juego. Agrupa los periféricos de interacción física (botones, LCD y displays de 7 segmentos), recibe CLK, RST y las pulsaciones de los botones físicos, traduce los pulsos eléctricos en señales lógicas y genera señales de control para el bloque de Control Digital, además de datos para los displays y el LCD. De esta manera, muestra localmente el estado del juego.
 
-**Entradas**: CLK, RST, pulsaciones de botones físicos.
+#### Bloque: Control Digital
 
-**Salidas**: Señales de control hacia el bloque de Control Digital; datos para los displays y LCD.
+Este bloque es el "cerebro" de la FPGA y ejecuta la máquina de estados principal, la lógica de validación de palabras, el temporizador y el protocolo de comunicación. Aloja la FSM (Máquina de Estados Finitos), el generador pseudoaleatorio (LFSR) y la ROM de palabras. Recibe señales de la interfaz de usuario, datos recibidos por UART desde la PC, CLK y RST; con ellos toma las decisiones lógicas del juego y genera señales de control hacia la interfaz, datos para transmitir por UART y la activación del sonido.
 
-**Explicación general**: Agrupa los periféricos de interacción física (botones, LCD, displays de 7 segmentos). Traduce los pulsos eléctricos en señales lógicas y muestra el estado del juego de forma local.
+#### Bloque: Comunicación UART
 
---Bloque: Control Digital
+Este bloque permite la comunicación serial bidireccional entre la FPGA y la PC. Recibe datos seriales enviados desde la aplicación de PC y los entrega al Control Digital; también recibe los datos que este debe transmitir y los envía hacia la PC.
 
-**Objetivo**: Ejecutar la máquina de estados principal, la lógica de validación de palabras, el temporizador y el protocolo de comunicación.
+#### Bloque: PC App
 
-**Entradas**: Señales de la interfaz de usuario, datos recibidos por UART (desde la PC), CLK, RST.
-
-**Salidas**: Señales de control hacia la interfaz, datos para transmitir por UART, activación de sonido.
-
-**Explicación general**: Es el "cerebro" de la FPGA. Aquí se aloja la FSM (Máquina de Estados Finitos), el generador pseudoaleatorio (LFSR) y la ROM de palabras. Toma todas las decisiones lógicas del juego.
-
-Bloque: Accionamiento y puente H
-
-**Objetivo**: (Para este proyecto) Actuar como la interfaz de comunicación remota y acondicionamiento de señales externas.
-
-**Entradas**: Datos de transmisión UART del control digital; VDC.
-
-**Salidas**: Datos seriales hacia la PC (Aplicación Python).
-
-**Explicación general**: En el contexto del Ahorcado, este bloque abarca el transceptor UART y los drivers eléctricos necesarios para comunicar la FPGA con la computadora (actuando como puente entre ambos).
-
---Bloque: Sensor de corriente y Carga RL
-
-**Objetivo**: (Para este proyecto) Representar el terminal remoto del jugador (PC) y la retroalimentación del entorno.
-
-**Entradas**: Datos seriales enviados desde la FPGA.
-
-**Salidas**: Letras ingresadas por el usuario (datos recibidos por la FPGA).
-
-**Explicación general**: Representa la Aplicación de PC en Python. Es la carga final del sistema de comunicación, la cual procesa los datos recibidos y genera la entrada del usuario (las letras a adivinar) que vuelven al sistema.
+Este bloque representa la aplicación de PC en Python, que actúa como terminal remoto del jugador. Recibe los datos seriales enviados desde la FPGA y devuelve las letras ingresadas por el usuario para que el juego las procese.
 
 
 ---
@@ -88,115 +46,243 @@ En este nivel se detalla la arquitectura interna del sistema de control. A difer
 
 A continuación, se detalla cada bloque que compone este nivel:
 
---Bloque: FSM (Control Principal)
+#### Bloque: FSM (Control Principal)
 
-**Objetivo**: Dirigir el flujo del juego (selección de modo, partida activa, fin de partida) y coordinar el intercambio de datos entre todos los módulos.
+La FSM dirige el flujo del juego (selección de modo, partida activa y fin de partida) y coordina el intercambio de datos entre todos los módulos. Utiliza un diagrama de estados para validar letras, controlar los intentos y determinar el fin del juego. Recibe CLK, RESET, datos desde la PC vía UART, señales de confirmación y selección de los botones, y la señal de tiempo agotado del Timer; con estas entradas controla la habilitación de la ROM, el LFSR, el Timer y los módulos de visualización (LCD, displays de 7 segmentos y sistema de sonido). También gobierna cuándo se lee un carácter, cuándo se actualiza la pantalla y cuándo suena el buzzer.
 
-**Entradas**: CLK, RESET, datos recibidos desde la PC (vía UART), señales de confirmación/selección (Botones), señal de tiempo agotado (Timer).
+#### Bloque: PC APP (Entorno Externo)
 
-**Salidas**: Señales de control para habilitar la ROM, el LFSR, el Timer y los módulos de visualización (LCD, Displays 7-Seg, Sistema de Sonido).
+Este bloque provee la interfaz remota para que el jugador ingrese letras y visualice el estado del juego. Es una aplicación en Python que actúa como terminal "tonta": no tiene lógica de juego y solo se comunica con la FPGA. Recibe datos UART enviados desde la FPGA y devuelve las letras ingresadas por el usuario en formato ASCII.
 
-**Explicación general**: Es el cerebro del sistema. Utiliza un diagrama de estados para validar letras, controlar los intentos y determinar el fin del juego. Gobierna cuándo se lee un carácter, cuándo se actualiza la pantalla y cuándo suena el buzzer.
+#### Bloque: UART Wrapper / UART MM (Periférico Mapeado en Memoria)
 
---Bloque: PC APP (Entorno Externo)
+Este bloque adapta la comunicación serial asíncrona al bus síncrono del sistema (32 bits). Recibe los bytes de la PC de forma serial y los entrega en paralelo a la FSM: recibe el dato RX desde la PC y write_enable desde la FSM, y entrega el dato TX hacia la PC y el dato RX hacia la FSM. Además, toma los datos que la FSM quiere enviar y los serializa hacia la PC.
 
-**Objetivo**: Proveer la interfaz remota para que el jugador ingrese letras y visualice el estado del juego.
+#### Bloque: ROM (Banco de Palabras)
 
-**Entrada**s: Datos UART enviados desde la FPGA.
+La ROM es una memoria de solo lectura sintetizable que almacena de forma permanente el diccionario de palabras secretas disponibles para el juego. Recibe el índice de palabra enviado por el LFSR y entrega la palabra seleccionada a la FSM para su validación y comparación. Contiene las cadenas de texto que el juego puede elegir y no cambia durante la ejecución.
 
-**Salidas**: Letras ingresadas por el usuario (en formato ASCII).
+#### Bloque: LFSR (Generador Pseudoaleatorio)
 
-**Explicación genera**l: Aplicación en Python que actúa como terminal "tonta"; no tiene lógica de juego, solo se comunica con la FPGA.
+El LFSR genera un número pseudoaleatorio para seleccionar la palabra secreta de la ROM de forma impredecible para el jugador. Utiliza registros de desplazamiento con retroalimentación lineal y recibe CLK y la habilitación desde la FSM. Produce el índice (dirección para la ROM) y avanza cada vez que inicia una nueva partida para elegir una palabra distinta.
 
---Bloque: UART Wrapper / UART MM (Periférico Mapeado en Memoria)
+#### Bloque: Validación Letras
 
-**Objetivo**: Adaptar la comunicación serial asíncrona al bus síncrono del sistema (32 bits).
+Este bloque contiene lógica combinacional y secuencial que compara la letra recibida por UART con las letras de la palabra secreta actual. Recibe la palabra de la ROM y la letra de la PC, verifica si la letra ya fue adivinada y si está en la palabra, y produce una bandera de acierto o error junto con las posiciones que se deben revelar y la nueva máscara de visualización (guiones y letras descubiertas).
 
-**Entradas**: Dato RX (desde la PC), write_enable (desde FSM).
+#### Bloque: Timer (Temporizador)
 
-**Salidas**: Dato TX (hacia la PC), Dato RX (hacia la FSM).
+El Timer es un contador descendente que lleva la cuenta del tiempo límite de la partida (60 s en modo fácil y 45 s en modo difícil). Recibe CLK y Reset desde la FSM; sus salidas son el tiempo restante, enviado a los displays, y `TimeOut`, enviado a la FSM. Cuando llega a cero, envía una señal a la FSM para declarar la derrota por tiempo.
 
-**Explicación general**: Recibe los bytes de la PC de forma serial y los entrega en paralelo a la FSM. Además, toma los datos que la FSM quiere enviar y los serializa hacia la PC.
+#### Bloques de Salida: LCD, Displays 7-Segmentos y Sistema de Sonido
 
---Bloque: ROM (Banco de Palabras)
+Estos bloques muestran la interfaz de usuario y ofrecen retroalimentación visual y auditiva. Reciben datos y comandos de control desde la FSM, y generan las señales físicas correspondientes: pines del LCD, señales de multiplexación para los displays de 7 segmentos y PWM para el buzzer. El LCD muestra la palabra oculta/revelada y los intentos; los displays de 7 segmentos muestran el tiempo restante y el contador de victorias; y el sistema de sonido (buzzer) emite tonos distintos según si la letra fue correcta, incorrecta o si el juego terminó.
 
-**Objetivo**: Almacenar de forma permanente el diccionario de palabras secretas disponibles para el juego.
+#### Bloque: Botones (Entrada de usuario local)
 
-**Entradas**: Índice de palabra (enviado por el LFSR).
-
-**Salidas**: Palabra seleccionada (hacia la FSM para su validación y comparación).
-
-**Explicación general**: Memoria de solo lectura sintetizable que contiene las cadenas de texto (palabras) que el juego puede elegir. No cambia durante la ejecución.
-
---Bloque: LFSR (Generador Pseudoaleatorio)
-
-**Objetivo**: Generar un número pseudoaleatorio para seleccionar la palabra secreta de la ROM de forma impredecible para el jugador.
-
-**Entradas**: CLK, Habilitación (desde FSM).
-
-**Salidas**: Índice (dirección para la ROM).
-
-**Explicación general**: Utiliza registros de desplazamiento con retroalimentación lineal. Avanza cada vez que inicia una nueva partida para elegir una palabra distinta.
-
---Bloque: Validación Letras
-
-**Objetivo**: Comparar la letra recibida por UART con las letras de la palabra secreta actual.
-
-**Entradas**: Palabra de la ROM, Letra de la PC.
-
-**Salidas**: Bandera de acierto/error, Posiciones a revelar.
-
-**Explicación general**: Lógica combinacional y secuencial que verifica si la letra ya fue adivinada, si está en la palabra y genera la nueva máscara de visualización (guiones y letras descubiertas).
-
---Bloque: Timer (Temporizador)
-
-**Objetivo**: Llevar la cuenta regresiva del tiempo límite de la partida (60s fácil / 45s difícil).
-
-**Entradas**: CLK, Reset (desde FSM).
-
-**Salida**: Tiempo restante (hacia Displays), Time_out (hacia FSM).
-
-**Explicación general**: Un contador descendente. Cuando llega a cero, envía una señal a la FSM para declarar la derrota por tiempo.
-
---Bloques de Salida: LCD, Displays 7-Segmentos y Sistema de Sonido
-
-**Objetivo**: Mostrar la interfaz de usuario y retroalimentar al jugador de forma visual y auditiva.
-
-**Entradas**: Datos y comandos de control (desde FSM).
-
-**Salidas**: Señales físicas (pines del LCD, señales de multiplexación para 7-seg, PWM para buzzer).
-
-**Explicación general**:
-
----LCD: Muestra la palabra oculta/revelada y los intentos.
-
----7-Segmentos: Muestra el tiempo restante y el contador de victorias.
-
----Sistema de Sonido (Buzzer): Emite tonos distintos según si la letra fue correcta, incorrecta o si el juego terminó.
-
--Bloque: Botones (Entrada de usuario local)
-
-**Objetivo**: Capturar las acciones del jugador (BTN_SEL, BTN_OK).
-
-**Entradas**: Pulsaciones físicas.
-
-**Salidas**: Señal limpia (sin rebotes) hacia la FSM.
-
-**Explicación general**: Permite alternar entre dificultad Fácil/Difícil y confirmar el inicio de la partida.
+Este bloque captura las acciones del jugador mediante BTN_SEL y BTN_OK. Recibe las pulsaciones físicas y envía a la FSM una señal limpia, sin rebotes. Permite alternar entre dificultad Fácil/Difícil y confirmar el inicio de la partida.
 
 **Explicación del sistema completo (Nivel 3)**:
 El sistema se inicializa esperando la selección de modo (FSM leyendo los Botones). Al confirmar con BTN_OK, la FSM habilita el LFSR, que genera una dirección para extraer una palabra de la ROM. Con la palabra en memoria, el Timer comienza la cuenta regresiva.
 Cuando la FSM detecta un dato disponible en el UART MM, toma la letra y la envía al bloque Validación Letras, que compara contra la palabra de la ROM. El resultado actualiza la FSM, que a su vez instruye al LCD para mostrar los aciertos, a los 7-Segmentos para mostrar el tiempo, y al Sistema de Sonido para dar retroalimentación. Si el tiempo llega a cero o se adivina la palabra, la FSM detiene el flujo y notifica por UART a la PC APP.
 
+### Diagrama de Cuarto Nivel
+
+<p align="center">
+  <img src="./Imagenes/P2-D4.drawio.png" alt="Diagrama de Bloques de Cuarto Nivel" width="75%" />
+</p>
+
+Las conexiones de las tablas siguientes se basan en las instancias y señales de `TOP_GLOBAL`, `Top_Juego` y `TOP_PERI`; los espacios de diagrama quedan reservados para incorporar los dibujos modulares. Los nombres de módulos y señales se mantienen como aparecen en SystemVerilog.
+
+#### Conexiones entre bloques
+
+| Bloque de origen | Señales/conexión | Bloque de destino | Módulos SystemVerilog involucrados |
+|---|---|---|---|
+| Botones físicos | `BTN_SEL_RAW`, `BTN_OK_RAW` | Botones, y luego FSM | `TOP_PERI` instancia `Botones`; conecta `BTN_SEL` y `BTN_OK` a `Top_Juego` y `FSM_Juego`. |
+| PC App | UART serial de entrada y salida | Control UART | `uart_rx` y `uart_tx` de `TOP_GLOBAL` conectan con `UART_CONTROL`; la PC App utiliza el puerto serie. |
+| Control UART | `LetraUART`, `NuevaLetra` | FSM | `UART_CONTROL` entrega estos puertos a `Top_Juego`, que los conecta a `FSM_Juego`. |
+| FSM | `SeleccionarPalabra`, `hardmode` | Selección de palabra | `FSM_Juego` controla `Random_index` a través de `Top_Juego`. |
+| Selección de palabra | `word_index` | ROM | `Random_index` entrega `word_index` a `ROM`. |
+| ROM | `PalabraActual`, `LargoPalabra` | FSM y Validación Letras | `Top_Juego` conecta las salidas de `ROM` a `FSM_Juego` y `LetraVali`. |
+| FSM | `LetraActual` | Validación Letras | `Top_Juego` conecta la letra almacenada por `FSM_Juego` a `LetraVali`. |
+| Validación Letras | `Acierto`, `Coincidencias` | FSM | `Top_Juego` conecta estas salidas de `LetraVali` a `FSM_Juego`. |
+| FSM | `GameOn`, `Active`, `hardmode` | Timer | `Top_Juego` conecta estas señales, junto con `clk` y `RESET`, a `Timer`. |
+| Timer | `TimerS`, `TimeOut` | Periféricos y FSM | `TimerS` sale de `Top_Juego` hacia `TOP_PERI`; `TimeOut` vuelve a `FSM_Juego`. |
+| FSM / estado del juego | `Fallos`, `GameOn`, `GameWin`, `GameLose`, `PalabraActual`, `LargoPalabra`, `LetrasReveladas` | LCD, display, sonido y LEDs | `TOP_GLOBAL` pasa estas salidas de `Top_Juego` a `TOP_PERI`, que las distribuye a los periféricos. |
+| LCD | `lcd_rs`, `lcd_rw`, `lcd_e`, `lcd_data` | Pines del LCD | `TOP_LCD`, instanciado en `TOP_PERI`. |
+| Display 7 segmentos | `seg`, `dp`, `an` | Pines del display | `Display7seg`, instanciado en `TOP_PERI`. |
+| Sistema de sonido | `buzzer_pwm` | Buzzer físico | `buzzer_driver`, instanciado en `TOP_PERI`. |
+
+#### Estructura de integración comprobada
+
+| Módulo de integración | Módulos instanciados directamente | Función en la integración |
+|---|---|---|
+| `TOP_GLOBAL` | `Top_Juego`, `UART_EVENTOS`, `UART_CONTROL`, `TOP_PERI` | Conecta la lógica del juego, el protocolo UART y los periféricos de la tarjeta. |
+| `Top_Juego` | `Random_index`, `ROM`, `LetraVali`, `Timer`, `FSM_Juego` | Interconecta la selección de palabra, la validación, el temporizador y la FSM. |
+| `TOP_PERI` | `Botones`, `TOP_LCD`, `CONTADOR_VICTORIAS`, `Display7seg`, `buzzer_driver`, `status_led` | Conecta entradas físicas y señales del juego a los periféricos de salida. |
+
+`CONTADOR_VICTORIAS` y `status_led` aparecen en la implementación de `TOP_PERI`, aunque no se muestran como bloques independientes en el diagrama de tercer nivel. `CONTADOR_VICTORIAS` entrega los dígitos de victorias al display; `status_led` recibe `game_state` y controla las salidas LED.
+
+#### FSM (Control Principal)
+
+| Apartado | Información para el cuarto nivel |
+|---|---|
+| a) Nombre del módulo | `FSM_Juego` (`modulos/src/Juego/FSM_Juego.sv`). |
+| b) Diagrama modular | **Espacio reservado:** insertar aquí el módulo FSM copiado del diagrama de tercer nivel y detallar sus conexiones internas. |
+| c) Objetivo | Dirigir los estados del juego, procesar las entradas del jugador, controlar los intentos y comunicar las condiciones de victoria, derrota y selección de palabra. |
+| d) Entradas | `clk`, `RESET`, `BTN_SEL`, `BTN_OK`, `NuevaLetra`, `LetraUART[7:0]`, `LargoPalabra[4:0]`, `Acierto`, `Coincidencias[11:0]`, `TimeOut`. |
+| e) Salidas | `hardmode`, `SeleccionarPalabra`, `GameOn`, `Active`, `LetraActual[7:0]`, `Fallos[2:0]`, `LetrasRestantes[4:0]`, `LetrasReveladas[11:0]`, `GameWin`, `GameLose`. |
+| f) Relación con otros módulos | Recibe controles de `Botones` y datos del UART; usa `LargoPalabra`, `Acierto`, `Coincidencias` y `TimeOut` de los módulos del juego. Sus salidas coordinan `Random_index`, `Timer` y los periféricos mediante `Top_Juego` y `TOP_GLOBAL`. |
+| g) Funcionamiento | La FSM declara nueve estados: selección de dificultad, llamada de palabra, palabra activa, comprobación de letras, selección de letra, letra correcta, letra incorrecta, fin por derrota y fin por victoria. Actualiza letras reveladas e intentos, y mantiene el estado final durante el intervalo definido antes de volver a seleccionar dificultad. |
+| h) Diseño | El código separa el registro de estado, la lógica combinacional de transición y la actualización secuencial de datos. Incluye parámetros `CLK_FREQ` y `GAMEOVER_SECONDS`, un contador para el estado final, un contador de coincidencias y el registro de letras usadas. La justificación de arquitectura y las tablas de transición/verdad deben completarse en el diseño. |
+
+#### PC App (Entorno Externo)
+
+| Apartado | Información para el cuarto nivel |
+|---|---|
+| a) Nombre del módulo | Aplicación Python (`pc_app.py`); no es un módulo SystemVerilog. |
+| b) Diagrama modular | **Espacio reservado:** insertar aquí el bloque PC App copiado del diagrama de tercer nivel y representar la conexión serial con la FPGA. |
+| c) Objetivo | Permitir que el jugador envíe letras y reciba información del juego mediante el puerto serie. |
+| d) Entradas | Letra escrita por el jugador; datos recibidos desde la FPGA por UART. |
+| e) Salidas | Letra validada y enviada como ASCII por el puerto serie; información del estado del juego presentada en la consola. |
+| f) Relación con otros módulos | Se comunica con la FPGA a través del puerto UART conectado a `UART_CONTROL` en `TOP_GLOBAL`. |
+| g) Funcionamiento | Busca puertos serie, permite seleccionar uno, valida que la entrada sea una letra A-Z, la convierte a mayúscula y la transmite. Un hilo de recepción procesa los datos entrantes y muestra los mensajes reconocidos. |
+| h) Diseño | La aplicación usa `pyserial`, una configuración serial de 115200 baudios, ocho bits de datos, sin paridad y un bit de parada, además de un hilo de recepción. No aplica diseño RTL ni tablas de verdad. |
+
+#### UART MM / UART Wrapper
+
+| Apartado | Información para el cuarto nivel |
+|---|---|
+| a) Nombre del módulo | Integración UART: `UART_CONTROL`, `UART_EVENTOS`, `UART_PERIPH`, `UART_WRAPPER`, `UART_GENERADOR_BAUDIOS`, `UART_RX`, `UART_TX`, `UART_RX_CONTROL`, `UART_TX_CONTROL`, `UART_MENSAJE` y `UART_MM_ARBITER`. |
+| b) Diagrama modular | **Espacio reservado:** insertar aquí el bloque UART copiado del diagrama de tercer nivel y desarrollar el diagrama interno con la jerarquía de módulos indicada debajo. |
+| c) Objetivo | Adaptar la comunicación serial de la PC para recibir letras y transmitir mensajes del juego. `UART_PERIPH` presenta una interfaz de registros de 32 bits y utiliza datos de 8 bits para la comunicación serial. |
+| d) Entradas | En la interfaz de sistema: `clk`, `reset`, `rx`, `mensaje_start`, `mensaje_id[2:0]`. `UART_CONTROL` también recibe estas señales desde los módulos conectados. |
+| e) Salidas | En la interfaz de sistema: `tx`, `LetraUART[7:0]`, `NuevaLetra`, `mensaje_busy`, `mensaje_done`. |
+| f) Relación con otros módulos | `TOP_GLOBAL` conecta `UART_CONTROL` con la PC, `Top_Juego` y `UART_EVENTOS`. `UART_CONTROL` instancia los controladores de recepción y transmisión, el generador de mensajes, el árbitro y el periférico. `UART_PERIPH` instancia `UART_WRAPPER`, que a su vez instancia el generador de baudios, `UART_RX` y `UART_TX`. |
+| g) Funcionamiento | La ruta de recepción obtiene un byte UART, lo expone como `LetraUART` y genera `NuevaLetra`. `UART_EVENTOS` detecta cambios del juego y proporciona un identificador de mensaje; `UART_MENSAJE` genera los bytes del mensaje y la ruta de transmisión los envía por UART. |
+
+
+| Módulo UART | Conexiones identificadas en el código |
+|---|---|
+| `UART_EVENTOS` | Recibe `GameOn`, `hardmode`, `Fallos`, `LetrasReveladas`, `GameWin`, `GameLose` y `mensaje_busy`; produce `mensaje_start` y `mensaje_id`. |
+| `UART_RX_CONTROL` | Lee el dato recibido del periférico y genera `LetraUART` y `NuevaLetra`; se conecta con el árbitro para seleccionar registros y limpiar la indicación de recepción. |
+| `UART_TX_CONTROL` | Recibe `start` y `data_byte`; interactúa con el árbitro para escribir el byte y activar la transmisión. |
+| `UART_MENSAJE` | Recibe `start`, `mensaje_id`, `tx_busy` y `tx_done`; produce `tx_start`, `tx_data`, `busy` y `done` hacia el controlador de transmisión. |
+| `UART_MM_ARBITER` | Selecciona las señales de acceso RX o TX y conecta direcciones, datos y habilitación de escritura con `UART_PERIPH`. |
+| `UART_PERIPH` | Recibe `rx`, dirección, datos de escritura y habilitación; entrega `tx` y datos de lectura. Incluye registros para byte TX, byte RX y sus indicadores de control. |
+| `UART_WRAPPER` | Conecta el generador de baudios, el receptor `UART_RX` y el transmisor `UART_TX`. |
+
+#### ROM (Banco de Palabras)
+
+| Apartado | Información para el cuarto nivel |
+|---|---|
+| a) Nombre del módulo | `ROM` (`modulos/src/Juego/ROM.sv`). |
+| b) Diagrama modular | **Espacio reservado:** insertar aquí el bloque ROM copiado del diagrama de tercer nivel y señalar sus conexiones con `Random_index` y `FSM_Juego`. |
+| c) Objetivo | Almacenar las palabras disponibles para el juego y entregar la palabra elegida junto con su longitud. |
+| d) Entradas | `word_index[5:0]`. |
+| e) Salidas | `palabra[95:0]`, `largo[4:0]`. |
+| f) Relación con otros módulos | Recibe `word_index` de `Random_index` a través de `Top_Juego`. Entrega palabra y longitud a `LetraVali` y `FSM_Juego`. |
+| g) Funcionamiento | Selecciona una palabra y su longitud según el índice de entrada; el código incluye un caso `default` para índices no especificados. |
+| h) Diseño | Está descrita con lógica combinacional (`always_comb`) y una selección `case` sobre `word_index`. La justificación de codificación y posibles simplificaciones no están especificadas en el código. |
+
+#### LFSR y selección de índice
+
+| Apartado | Información para el cuarto nivel |
+|---|---|
+| a) Nombre del módulo | `Random_index` y su submódulo `Lfsr` (`modulos/src/Juego/Random_index.sv`, `modulos/src/Juego/Lfsr.sv`). |
+| b) Diagrama modular | **Espacio reservado:** insertar aquí el bloque LFSR copiado del diagrama de tercer nivel; mostrar `Random_index` y el LFSR que instancia. |
+| c) Objetivo | Generar y seleccionar el índice que se envía a la ROM. `Random_index` aplica la selección según `hardmode`. |
+| d) Entradas | `Random_index`: `clk`, `rst`, `enable`, `hardmode`. `Lfsr`: `clk`, `rst`. |
+| e) Salidas | `Random_index`: `word_index[5:0]`. `Lfsr`: `op[OUTPUT_BITS-1:0]` (instanciado con `OUTPUT_BITS=6`). |
+| f) Relación con otros módulos | `FSM_Juego` controla `enable` mediante `SeleccionarPalabra` y entrega `hardmode`; `Random_index` instancia `Lfsr` y envía `word_index` a `ROM`. |
+| g) Funcionamiento | `Lfsr` produce una secuencia pseudoaleatoria. `Random_index` transforma su valor en un índice y, en modo difícil, selecciona entre los índices escritos explícitamente en el `case`. |
+| h) Diseño | `Lfsr` guarda un registro de desplazamiento y calcula la realimentación con XOR de sus dos bits más significativos; el reset carga un estado distinto de cero. `Random_index` usa lógica combinacional para determinar el próximo índice y un registro habilitado para almacenarlo. |
+
+#### Validación Letras
+
+| Apartado | Información para el cuarto nivel |
+|---|---|
+| a) Nombre del módulo | `LetraVali` (`modulos/src/Juego/LetraVali.sv`). |
+| b) Diagrama modular | **Espacio reservado:** insertar aquí el bloque Validación Letras copiado del diagrama de tercer nivel y mostrar sus señales de entrada y salida. |
+| c) Objetivo | Comparar la letra recibida con los caracteres válidos de la palabra seleccionada. |
+| d) Entradas | `palabra[95:0]`, `largo[4:0]`, `letra[7:0]`. |
+| e) Salidas | `acierto`, `coincidencias[11:0]`. |
+| f) Relación con otros módulos | Recibe palabra y longitud de `ROM`, y la letra actual del flujo controlado por `FSM_Juego`; devuelve acierto y posiciones coincidentes a la FSM mediante `Top_Juego`. |
+| g) Funcionamiento | Revisa hasta 12 posiciones, limita la búsqueda según `largo`, activa las posiciones coincidentes y `acierto` cuando encuentra la letra. |
+| h) Diseño | Lógica combinacional con un ciclo `for` y comparaciones de bytes sobre `palabra`. La tabla de casos de comparación puede completarse en el diagrama modular. |
+
+#### Timer (Temporizador)
+
+| Apartado | Información para el cuarto nivel |
+|---|---|
+| a) Nombre del módulo | `Timer` (`modulos/src/Juego/Timer.sv`). |
+| b) Diagrama modular | **Espacio reservado:** insertar aquí el bloque Timer copiado del diagrama de tercer nivel y mostrar las señales de control y estado. |
+| c) Objetivo | Llevar la cuenta regresiva de la partida y generar la señal de tiempo agotado. |
+| d) Entradas | `clk`, `rst`, `hardmode`, `GameOn`, `Active`. |
+| e) Salidas | `TimerS[5:0]`, `TimeOut`. |
+| f) Relación con otros módulos | Recibe modo e indicaciones de partida desde `FSM_Juego` mediante `Top_Juego`. Devuelve `TimeOut` a la FSM y `TimerS` a `TOP_PERI`. |
+| g) Funcionamiento | Al detectar el inicio de una partida carga 60 segundos en modo fácil o 45 en modo difícil. Mientras `Active` está activo, cuenta ciclos y milisegundos para actualizar el tiempo; cuando llega a cero activa `TimeOut`. |
+| h) Diseño | Implementado con registros para detectar el inicio (`GameOnPrev`), contar ciclos y milisegundos, almacenar `TimerS` y mantener `TimeOut`. El código usa los límites `99999` y `999` para acumular un segundo con el reloj de 100 MHz indicado en la configuración del proyecto. |
+
+#### Bloques de salida: LCD
+
+| Apartado | Información para el cuarto nivel |
+|---|---|
+| a) Nombre del módulo | `TOP_LCD` (`modulos/src/Perifericos/TOP_LCD.sv`), con `LCD_CONTROL`, `LCD_PERIPH`, `FSM_LCD_HD44780` y módulos de temporización. |
+| b) Diagrama modular | **Espacio reservado:** insertar aquí el bloque LCD copiado del diagrama de tercer nivel y dibujar los submódulos que lo componen. |
+| c) Objetivo | Mostrar en el LCD el modo, la palabra, los intentos y el resultado del juego. |
+| d) Entradas | `clk`, `reset`, `hardmode`, `GameOn`, `GameWin`, `GameLose`, `Fallos[2:0]`, `PalabraActual[95:0]`, `LargoPalabra[4:0]`, `LetrasReveladas[11:0]`. |
+| e) Salidas | `lcd_rs`, `lcd_rw`, `lcd_e`, `lcd_data[7:0]`. |
+| f) Relación con otros módulos | Recibe el estado del juego desde `TOP_PERI` y entrega las señales conectadas a los pines del LCD. Dentro de `TOP_LCD`, la FSM de visualización usa `LCD_CONTROL`, `LCD_PERIPH` y los contadores de temporización. |
+| g) Funcionamiento | El código prepara y envía caracteres para mostrar la dificultad, la palabra con letras reveladas, los intentos y el resultado final. |
+| h) Diseño | `TOP_LCD` contiene una FSM de visualización, funciones para seleccionar caracteres y registros de estado. Instancia contadores de 100 ms, 5 ms, 200 us y habilitación de 60 us, además de los módulos de control y periférico LCD. |
+
+#### Bloques de salida: Display 7 Segmentos
+
+| Apartado | Información para el cuarto nivel |
+|---|---|
+| a) Nombre del módulo | `Display7seg` (`modulos/src/Perifericos/Display7seg.sv`), con conversión de tiempo realizada en `TOP_PERI`. |
+| b) Diagrama modular | **Espacio reservado:** insertar aquí el bloque Display 7 Segmentos copiado del diagrama de tercer nivel y dibujar el flujo de los cuatro dígitos. |
+| c) Objetivo | Mostrar el tiempo restante y el contador de victorias en cuatro dígitos. |
+| d) Entradas | `clk`, `rst`, `time_tens[3:0]`, `time_ones[3:0]`, `wins_tens[3:0]`, `wins_ones[3:0]`. |
+| e) Salidas | `seg[6:0]`, `dp`, `an[3:0]`. |
+| f) Relación con otros módulos | `TOP_PERI` calcula las decenas y unidades del tiempo desde `TimerS`, recibe los dígitos de `CONTADOR_VICTORIAS` y conecta los cuatro valores a `Display7seg`. |
+| g) Funcionamiento | Multiplexa cuatro dígitos: unidades y decenas de victorias, y unidades y decenas de tiempo. Produce señales de segmentos y ánodos para los pines físicos. |
+| h) Diseño | Usa un contador para generar el refresco, un selector de dígito, un multiplexor BCD y una tabla `case` para decodificar los valores de 0 a 9. `dp` se mantiene apagado. |
+
+#### Bloques de salida: Sistema de Sonido
+
+| Apartado | Información para el cuarto nivel |
+|---|---|
+| a) Nombre del módulo | `buzzer_driver` (`modulos/src/Perifericos/buzzer_driver.sv`) y lógica de detección de eventos en `TOP_PERI`. |
+| b) Diagrama modular | **Espacio reservado:** insertar aquí el bloque Sistema de Sonido copiado del diagrama de tercer nivel y dibujar señales de eventos y salida PWM. |
+| c) Objetivo | Generar tonos de retroalimentación para eventos de letra correcta, letra incorrecta, victoria o derrota. |
+| d) Entradas | `clk`, `rst`, `correct_pulse`, `incorrect_pulse`, `win_pulse`, `lose_pulse`. |
+| e) Salidas | `buzzer_pwm`. |
+| f) Relación con otros módulos | `TOP_PERI` detecta cambios en las letras reveladas, fallos y señales de victoria/derrota; convierte esos cambios en pulsos para `buzzer_driver`, cuya salida se conecta al buzzer. |
+| g) Funcionamiento | Ante cada pulso selecciona los parámetros de tono y duración correspondientes y genera una señal PWM mientras el evento está activo. |
+| h) Diseño | Implementado con contadores de medio período y duración, valores parametrizables de frecuencia/duración y lógica secuencial para generar el PWM. Los valores están definidos por parámetros en el módulo. |
+
+#### Botones (Entrada de usuario local)
+
+| Apartado | Información para el cuarto nivel |
+|---|---|
+| a) Nombre del módulo | `Botones` (`modulos/src/Perifericos/Botones.sv`), con submódulos `Sync` y `Debouncer`. |
+| b) Diagrama modular | **Espacio reservado:** insertar aquí el bloque Botones copiado del diagrama de tercer nivel y mostrar sincronización, antirrebote y detección de flanco. |
+| c) Objetivo | Acondicionar BTN_SEL y BTN_OK y producir pulsos de selección y confirmación para el juego. |
+| d) Entradas | `clk`, `reset`, `btn_async_in[NUM_BOTONES-1:0]` (dos botones en la instancia de `TOP_PERI`). |
+| e) Salidas | `btn_sel_pulsado`, `btn_ok_pulsado`. |
+| f) Relación con otros módulos | `TOP_PERI` forma `botones_raw` con `BTN_OK_RAW` y `BTN_SEL_RAW`; `Botones` entrega `BTN_SEL` y `BTN_OK` a `Top_Juego` y la FSM. |
+| g) Funcionamiento | Sincroniza las entradas, filtra los rebotes y genera un pulso de un ciclo de reloj al detectar la pulsación de cada botón. |
+| h) Diseño | `Botones` instancia `Sync` y `Debouncer`, guarda el estado previo y detecta el flanco ascendente mediante `btn_debounced & ~btn_previos`. |
+
+
+
 
 
 ### PC App
 
-Entradas: letra seleccionada por el jugador y datos recibidos mediante UART desde la FPGA
-
-Salidas: letra validada enviada hacia la FPGA e información mostrada al jugador
-
-Aplicación desarrollada en Python encargada de recibir las letras ingresadas por el jugador, verificar que correspondan a una entrada válida y enviarlas hacia la FPGA mediante la comunicación UART. También recibe desde la FPGA mensajes relacionados con el desarrollo de la partida, como la dificultad seleccionada, si una letra fue correcta o incorrecta y el resultado final del juego, mostrando esta información al jugador.
+La PC App recibe la letra seleccionada por el jugador y los datos enviados desde la FPGA mediante UART. Valida la letra ingresada y la envía hacia la FPGA; además, muestra información al jugador. La aplicación, desarrollada en Python, recibe mensajes de la FPGA sobre el desarrollo de la partida (Como la dificultad seleccionada, si una letra fue correcta o incorrecta y el resultado final) y presenta esta información al jugador.
 
 ---
 
@@ -207,16 +293,16 @@ El subsistema de juego es el encargado de manejar la lógica principal del juego
 ![Diagrama FSM](./Imagenes/FSMDiagrama.png)
 
 
-|  **Estado Actual**   |                               **Condición de Salto**                               |                                                      **Accion a Realizar**                                                       |                **Salto a Realizar**                 |
+|  **Estado Actual**   |                               **Condición de Salto**                               |                                                      **Acción a Realizar**                                                       |                **Salto a Realizar**                 |
 | :------------------: | :--------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------: |
 | Selección Dificultad |           Se ha iniciado el juego o se ha presionado el botón de RESET.            |                          Se tiene que elegir alguno de los niveles de dificultad: fácil <br>o difícil.                           |                   LlamadaPalabra                    |
-|    LlamadaPalabra    |                       Se selecciono el nivel de dificultad.                        |                                    Se realiza una lectura de la palabra desde el modulo ROM.                                     |                    PalabraActiva                    |
+|    LlamadaPalabra    |                       Se seleccionó el nivel de dificultad.                        |                                    Se realiza una lectura de la palabra desde el módulo ROM.                                      |                    PalabraActiva                    |
 |    PalabraActiva     |                    Se recibió correctamente la palabra a usar.                     |                            Se espera la selección de una letra del jugador o que el tiempo se acabe.                             |         ComprobarLetras/<br>GameOver(Lose)          |
 |   ComprobarLetras    | El juego se ha iniciado o se ha realizado el procesamiento de la letra presionada. | Se tiene que comprobar que la cantidad de letras restantes sean iguales o diferentes a cero, lo mismo con la cantidad de fallos. | SeleccionLetra/<br>GameOver(LOSE)/<br>GameOver(Win) |
-|    LetraCorrecta     |                  La letra presionada se encuentra en la palabra.                   |  Se procesa la letra, desde mostrar la letra en el LCD en los espacios que corresponde hasta bajar el numero de LetrasRestante.  |                   ComprobarLetras                   |
-|   LetraIncorrecta    |                 La letra presionada no se encuentra en la palabra.                 |      Se procesa la letra, desde mostrar la letra en el LCD en los espacios que corresponde hasta bajar el numero de Fallos.      |                   ComprobarLetras                   |
-|    GameOver(LOSE)    |     El jugador se ha quedado sin Fallos disponibles o se ha acabado el tiempo      |     Se tiene que permanecer en este estado por 3 segundos, seguido de las acciones correspondientes al estado GameOver(LOSE)     |                 SeleccionDificultad                 |
-|    GameOver(WIN)     |           El jugador ha logrado adivinar todas las letras de la palabra            |     Se tiene que permanecer en este estado por 3 segundos, seguido de las acciones correspondientes al estado GameOver(WIN)      |                 SeleccionDificultad                 |
+|    LetraCorrecta     |                  La letra presionada se encuentra en la palabra.                   |  Se procesa la letra, desde mostrar la letra en el LCD en los espacios que corresponden hasta bajar el número de LetrasRestantes. |                   ComprobarLetras                   |
+|   LetraIncorrecta    |                 La letra presionada no se encuentra en la palabra.                 |      Se procesa la letra, desde mostrar la letra en el LCD en los espacios que corresponden hasta bajar el número de Fallos.      |                   ComprobarLetras                   |
+|    GameOver(LOSE)    |     El jugador se ha quedado sin Fallos disponibles o se ha acabado el tiempo      |     Se tiene que permanecer en este estado por 3 segundos, seguido de las acciones correspondientes al estado GameOver(LOSE).    |                 SeleccionDificultad                 |
+|    GameOver(WIN)     |           El jugador ha logrado adivinar todas las letras de la palabra            |     Se tiene que permanecer en este estado por 3 segundos, seguido de las acciones correspondientes al estado GameOver(WIN).     |                 SeleccionDificultad                 |
 
 ---
 
@@ -294,7 +380,7 @@ Entradas: clk, reset, rx y s_tick
 
 Salidas: dout[7:0] y rx_done_tick
 
-Recibe la trama de la UART y convierte los datos serializado es el byte paralelo de 8 bits, de esta manera, detecta el bit de inicio y realiza el muestreo de los 8 bits de la información y verifica cuando se recibe el bit que indica la parada. 
+Recibe la trama de la UART y convierte los datos seriales en un byte paralelo de 8 bits. De esta manera, detecta el bit de inicio, realiza el muestreo de los 8 bits de información y verifica cuándo se recibe el bit de parada.
 
 ---
 
@@ -314,7 +400,7 @@ Entradas: clk, reset, rx, tx_start y din[7:0]
 
 Salida: tx, dout[7:0], rx_done_tick y tx_done_tick
 
-Es el encargado de integrar los 3 modulos anteriores en un solo dispositivo, proporcionando lo necesario para que se pueda realizar correctamente el enlace serial.
+Es el encargado de integrar los tres módulos anteriores en un solo dispositivo, proporcionando lo necesario para que se pueda realizar correctamente el enlace serial.
 
 ---
 
@@ -324,7 +410,7 @@ Entradas: clk, reset, rx, addr, write_data y write_enable
 
 Salidas: tx y read_data
 
-Proporciona una interfaz de registros para el control de la UART
+Proporciona una interfaz de registros para el control de la UART.
 
 ---
 
@@ -344,7 +430,7 @@ Entradas: clk, reset, data_byte y interfaz UART
 
 Salidas: Interfaz UART y done
 
-Convierte el identificador de mensaje en una secuencia de caracteres ASCII y los envia
+Convierte el identificador de mensaje en una secuencia de caracteres ASCII y los envía.
 
 ---
 
@@ -354,17 +440,17 @@ Entradas: Interfaz de UART_TX_CONTROL y UART_RX_CONTROL, Datos del Periferico
 
 Salidas: Interfaz de UART_PERIPH
 
-Controla el acceso compartido a UART_PERIPH, ademas de determinar si el bus deberia ser utilizado por el RX o TX/
+Controla el acceso compartido a UART_PERIPH, además de determinar si el bus debería ser utilizado por el RX o TX.
 
 ---
 
 #### UART_EVENTOS
 
-Entrdas: clk, reset, GameOn, hardmode, Fallos[2:0], LetrasReveladas[11:0], GameWin, GameLose y mensaje_busy
+Entradas: clk, reset, GameOn, hardmode, Fallos[2:0], LetrasReveladas[11:0], GameWin, GameLose y mensaje_busy
 
 Salidas: mensaje_start y mensaje_id[2:0]
 
-Detecta los eventos que el mismo juego produce y determina que mensaje tiene que ser enviado a la aplicación de la PC.
+Detecta los eventos que el mismo juego produce y determina qué mensaje tiene que ser enviado a la aplicación de la PC.
 
 ---
 
@@ -374,7 +460,7 @@ Entradas: clk, reset, rx, mensaje_start y mensaje_id[2:0]
 
 Salidas: tx, LetraUART[7:0], NuevaLetra, mensaje_busy y mensaje_done
 
-Modulo principal de todo el sistema UART, el cual integra todo el resto de los módulos en un solo dispositivo, permitiendo asi la comunicación entre la PC y la FPGA
+Módulo principal de todo el sistema UART, el cual integra el resto de los módulos en un solo dispositivo, permitiendo así la comunicación entre la PC y la FPGA.
 
 ---
 
@@ -388,21 +474,21 @@ El módulo `Display7seg` controla cuatro displays de siete segmentos mediante mu
 
 Los cuatro dígitos muestran dos valores en formato BCD: las unidades y decenas de victorias (`wins_ones` y `wins_tens`), y las unidades y decenas del tiempo restante (`time_ones` y `time_tens`). El módulo también incluye un decodificador BCD a siete segmentos para representar los valores del 0 al 9. Los ánodos y segmentos trabajan con lógica activa en bajo, mientras que el punto decimal permanece apagado.
 
-Controlador de los 4 digitos de 7 segmentos propios de la Basys3 (activos en bajo, tanto segmentos como anodos). Multiplexa los 4 digitos a una tasa de refresco fija derivada del reloj de 100 MHz, de forma imperceptible al ojo humano (sin parpadeo).
+Controlador de los cuatro dígitos de 7 segmentos propios de la Basys3 (activos en bajo, tanto segmentos como ánodos). Multiplexa los cuatro dígitos a una tasa de refresco fija derivada del reloj de 100 MHz, de forma imperceptible al ojo humano (sin parpadeo).
 
-Asignacion sugerida (documentar en el informe si se cambia):
--an[3] (mas a la izquierda) -> time_tens   (decenas de segundos restantes)
--an[2]                      -> time_ones   (unidades de segundos restantes)
--an[1]                      -> wins_tens   (decenas de partidas ganadas)
--an[0] (mas a la derecha)   -> wins_ones   (unidades de partidas ganadas)
+Asignación sugerida (documentar en el informe si se cambia):
+- `an[3]` (más a la izquierda) -> `time_tens` (decenas de segundos restantes)
+- `an[2]` -> `time_ones` (unidades de segundos restantes)
+- `an[1]` -> `wins_tens` (decenas de partidas ganadas)
+- `an[0]` (más a la derecha) -> `wins_ones` (unidades de partidas ganadas)
 
-Cada entrada de digito es un valor BCD de 0 a 9 (4 bits).
-seg[6:0] = {g,f,e,d,c,b,a}, activo en bajo (patron estandar deanodo comun). dp se deja siempre apagado (activo en bajo -> '1').
+Cada entrada de dígito es un valor BCD de 0 a 9 (4 bits).
+`seg[6:0] = {g,f,e,d,c,b,a}`, activo en bajo (patrón estándar de ánodo común). `dp` se deja siempre apagado (activo en bajo -> `1`).
 
 <img width="1026" height="415" alt="Captura de pantalla 2026-09-16 180624" src="https://github.com/user-attachments/assets/baa5b6f9-7490-4831-9d48-fcf6db43c812" />
-Diagrama tercer nivel
+Diagrama de tercer nivel.
 
----------------------------------------------------------
+---
 A continuación se procede con el diagrama de cuarto nivel:
 
 a) Nombre del módulo: seven_seg_mux
@@ -412,36 +498,36 @@ b) Diagrama modular:
 <img width="1026" height="415" alt="Captura de pantalla 2026-09-16 180624" src="https://github.com/user-attachments/assets/baa5b6f9-7490-4831-9d48-fcf6db43c812" />
 
 
-C) Objetivo: Multiplexar 4 dígitos BCD sobre el único bus de segmentos y las 4 líneas de ánodo de los displays físicos de la Basys3, refrescando a una tasa suficientemente alta para que el ojo humano perciba los 4 dígitos encendidos de forma simultánea.
+C) Objetivo: Multiplexar cuatro dígitos BCD sobre el único bus de segmentos y las cuatro líneas de ánodo de los displays físicos de la Basys3, refrescando a una tasa suficientemente alta para que el ojo humano perciba los cuatro dígitos encendidos de forma simultánea.
 
 D) Entradas: 
 
-| Señal | Ancho | Descripcion |
+| Señal | Ancho | Descripción |
 | :---: | :---: | :---: |
-| clk | 1 | 	Reloj de sistema|
-| rst | 1 | reset sincrono |
-| times_tens, times_ones | 4 | 	Dígitos BCD del tiempo restante |
-| wins_tens, wins_ones | 4 | 	Dígitos BCD de las partidas ganadas |
+| clk | 1 | Reloj de sistema |
+| rst | 1 | Reset síncrono |
+| time_tens, time_ones | 4 | Dígitos BCD del tiempo restante |
+| wins_tens, wins_ones | 4 | Dígitos BCD de las partidas ganadas |
 
 E) Salidas: 
 
-| Señal | Ancho | Descripcion |
+| Señal | Ancho | Descripción |
 | :---: | :---: | :---: |
 | seg[6:0] | 7 | 	Patrón de segmentos activo en bajo |
 | dp | 1 | Punto decimal (siempre apagado) |
 | an[3:0] | 4 | Selector de ánodo activo en bajo |
 
-f) Relación con otros módulos: Recibe sus 4 entradas BCD directamente de la FSM de control principal (temporizador de cuenta regresiva y contador de partidas ganadas). No depende de ningún otro periférico local; es un bloque de solo salida hacia el hardware físico de la tarjeta.
+f) Relación con otros módulos: Recibe sus cuatro entradas BCD directamente de la FSM de control principal (temporizador de cuenta regresiva y contador de partidas ganadas). No depende de ningún otro periférico local; es un bloque de solo salida hacia el hardware físico de la tarjeta.
 
 g) Explicación de funcionamiento: Un contador de refresco genera un pulso de habilitación (tick_en) cada CLK_FREQ_HZ / REFRESH_HZ ciclos. Ese pulso avanza un contador módulo 4 (digit_sel) que recorre cíclicamente los 4 dígitos. Según el valor de digit_sel, un multiplexor 4:1 selecciona cuál de los 4 valores BCD mostrar y, en paralelo, un decodificador binario a one-hot activa la línea de ánodo correspondiente. El valor BCD seleccionado pasa a un decodificador combinacional que lo traduce al patrón de 7 segmentos.
 
-h) Diseño: Este es el único bloque puramente combinacional de diseño propio del módulo (el resto son contadores y un multiplexor estándar). Segmentos activos en bajo, orden seg = {g,f,e,d,c,b,a}:
+h) Diseño: Este es el único bloque puramente combinacional de diseño propio del módulo (el resto son contadores y un multiplexor estándar). Segmentos activos en bajo, orden `seg = {g,f,e,d,c,b,a}`:
 
 <img width="415" height="483" alt="Captura de pantalla 2026-09-16 182059" src="https://github.com/user-attachments/assets/bc659bbe-f4e5-4cb4-a1a1-466ded5da806" />
 
 No requiere simplificación booleana adicional: es una ROM combinacional de 10 entradas válidas, implementada como case en SystemVerilog; el sintetizador la mapea directamente a LUTs.
 
-### Sonido Y LEDs
+### Sonido y LEDs
 ---
 El módulo `Buzzer` genera una onda cuadrada para producir sonidos asociados a los eventos principales del juego. Sus entradas `Acierto`, `Fallo` y `GameOver` activan, respectivamente, los siguientes tonos:
 
@@ -457,16 +543,16 @@ El módulo `status_led` utiliza una entrada de dos bits (`game_state`) para indi
 
 <img width="1456" height="679" alt="Captura de pantalla 2026-12-08 172206" src="https://github.com/user-attachments/assets/99fef334-acce-47aa-9f3e-e6f947add551" />
 
-Diagrama cuarto  nivel buzzer.
+Diagrama de cuarto nivel del buzzer.
 
 
-------------------------------------------------------------
+---
 
 <img width="270" height="222" alt="Captura de pantalla 2026-09-16 182416" src="https://github.com/user-attachments/assets/8265f647-53bd-4cef-90d6-a7638f443d8c" />
 
-Diagrama terecer nivel leds.
+Diagrama de tercer nivel de los LED.
 
-------------------------------------------------------------
+---
 
 A continuación se procede con el diagrama de cuarto nivel del buzzer:
 
@@ -481,17 +567,17 @@ c) Objetivo: Generar una onda cuadrada de frecuencia y duración distintas segú
 
 D) Entradas: 
 
-| Señal | Ancho | Descripcion |
+| Señal | Ancho | Descripción |
 | :---: | :---: | :---: |
-| clk | 1 | 	Reloj de sistema|
-| rst | 1 | reset sincrono |
-| correct_pulse, incorrect_pulse | 1 | 	pulso de 1 ciclo desde la fsm control |
-| win_pulse, lose_pulse | 1 | 	Dpulso de 1 ciclo desde la fsm control |
+| clk | 1 | Reloj de sistema |
+| rst | 1 | Reset síncrono |
+| correct_pulse, incorrect_pulse | 1 | Pulso de 1 ciclo desde la FSM de control |
+| win_pulse, lose_pulse | 1 | Pulso de 1 ciclo desde la FSM de control |
 
 
 E) Salidas: 
 
-| Señal | Ancho | Descripcion |
+| Señal | Ancho | Descripción |
 | :---: | :---: | :---: |
 | buzzer_pwm  | 1 | 	Onda cuadrada hacia el buzzer pasivo  |
 
@@ -499,18 +585,18 @@ E) Salidas:
 F) Relación con otros módulos: Los 4 pulsos de entrada provienen de la FSM de control principal, generados en el mismo ciclo en que se valida una letra o se determina el resultado de la partida. No depende de ningún otro periférico local.
 
 
-G) Explicación de funcionamiento: El selector de evento decide, con prioridad fija (correct > incorrect > win > lose), cuál frecuencia (semiperiodo) y duración cargar; también reinicia el tono si llega un nuevo evento mientras uno anterior aún suena. El contador de duración cuenta hacia atrás desde el valor cargado y, al llegar a cero, desactiva el tono. En paralelo, el contador de ciclos cuenta hasta el semiperiodo cargado y, al alcanzarlo, dispara al biestable de salida para que alterne buzzer_pwm, generando así la onda cuadrada de la frecuencia deseada
+G) Explicación de funcionamiento: El selector de evento decide, con prioridad fija (correct > incorrect > win > lose), cuál frecuencia (semiperíodo) y duración cargar; también reinicia el tono si llega un nuevo evento mientras uno anterior aún suena. El contador de duración cuenta hacia atrás desde el valor cargado y, al llegar a cero, desactiva el tono. En paralelo, el contador de ciclos cuenta hasta el semiperíodo cargado y, al alcanzarlo, dispara al biestable de salida para que alterne `buzzer_pwm`, generando así la onda cuadrada de la frecuencia deseada.
 
-H9 Diseño: Este bloque no tiene lógica combinacional de diseño propio que amerite una tabla de verdad: es un conjunto de contadores y comparadores numéricos parametrizados. El diseño se documenta en su lugar mediante las fórmulas usadas para calcular los parámetros de cada tono a partir de la frecuencia y duración deseadas:
+h) Diseño: Este bloque no tiene lógica combinacional de diseño propio que amerite una tabla de verdad: es un conjunto de contadores y comparadores numéricos parametrizados. El diseño se documenta en su lugar mediante las fórmulas usadas para calcular los parámetros de cada tono a partir de la frecuencia y duración deseadas:
 
-semiperiodo (ciclos) = CLK_FREQ_HZ / (2 × frecuencia_Hz)
+`semiperíodo (ciclos) = CLK_FREQ_HZ / (2 × frecuencia_Hz)`
 
 
-duración   (ciclos) = CLK_FREQ_HZ × (duración_ms / 1000)
+`duración (ciclos) = CLK_FREQ_HZ × (duración_ms / 1000)`
 
 <img width="596" height="225" alt="Captura de pantalla 2026-09-16 183833" src="https://github.com/user-attachments/assets/5baf08f6-7f79-41f5-9917-4cdd32c70d73" />
 
-------------------------------------------------------------
+---
 
 A continuación se procede con el diagrama de cuarto nivel del led:
 
@@ -520,25 +606,25 @@ b) Diagrama modular:
 
 <img width="270" height="222" alt="Captura de pantalla 2026-09-16 182416" src="https://github.com/user-attachments/assets/8265f647-53bd-4cef-90d6-a7638f443d8c" />
 
-c) objetivo: indicar, mediante un LED distinto y de forma mutuamente excluyente, en cuál de las 3 fases se encuentra el sistema: selección de modo, partida activa, o resultado final.
+c) Objetivo: indicar, mediante un LED distinto y de forma mutuamente excluyente, en cuál de las tres fases se encuentra el sistema: selección de modo, partida activa o resultado final.
 
-d) entradas:
+d) Entradas:
 
-| Señal | Ancho | Descripcion |
+| Señal | Ancho | Descripción |
 | :---: | :---: | :---: |
 | game_state | 2 | Código de fase actual del juego |
 
 
-e) salidas: 
+e) Salidas:
 
-| Señal | Ancho | Descripcion |
+| Señal | Ancho | Descripción |
 | :---: | :---: | :---: |
 | led[15:0] | 16 | 		LEDs de la Basys3; solo led[2:0] se usan  |
 
 
-f) Relación con otros módulos: game_state proviene directamente de la FSM de control principal del juego (Ahorcado); es un bloque puramente de despliegue, sin retroalimentación hacia el resto del sistema.
+f) Relación con otros módulos: `game_state` proviene directamente de la FSM de control principal del juego (Ahorcado); es un bloque puramente de despliegue, sin retroalimentación hacia el resto del sistema.
 
-g) Explicación de funcionamiento:  tres comparadores combinacionales evalúan en paralelo si game_state es igual a cada uno de los 3 códigos válidos, y cada resultado se conecta directamente a un bit distinto de led. Al ser mutuamente excluyentes por construcción, nunca hay más de un LED encendido a la vez.
+g) Explicación de funcionamiento: tres comparadores combinacionales evalúan en paralelo si `game_state` es igual a cada uno de los tres códigos válidos, y cada resultado se conecta directamente a un bit distinto de `led`. Al ser mutuamente excluyentes por construcción, nunca hay más de un LED encendido a la vez.
 
 
 h) 
@@ -548,39 +634,40 @@ h)
 
 
 ### LCD
-El subsistema LCD se encarga de mostrar mensajes en la pantalla. Durante la primera etapa de selección de dificultad, alterna entre los mensajes de “FACIL” y “DIFICIL”, permitiendo al usuario elegir entre ambas opciones, al finalizar esta etapa el subsistema se encarga de escribir guiones bajos que representen cada letra de la palabra escogida pseudoaleatoriamente. En la segunda etapa el juego ya ha empezado, aquí el sistema recibe una letra e información referente a la palabra y fallos, de esta forma se va formando la palara conforme el usuario acierte. Finalmente, una vez el juego ha terminado, se le indica al usuario si perdió o gano.
+El subsistema LCD se encarga de mostrar mensajes en la pantalla. Durante la primera etapa de selección de dificultad, alterna entre los mensajes de “FACIL” y “DIFICIL”, permitiendo al usuario elegir entre ambas opciones. Al finalizar esta etapa, el subsistema se encarga de escribir "guiones bajos" que representan cada letra de la palabra escogida pseudoaleatoriamente. En la segunda etapa, el juego ya ha empezado y el sistema recibe una letra e información referente a la palabra y los fallos; de esta forma, se va formando la palabra conforme el usuario acierta. Finalmente, una vez que el juego ha terminado, se le indica al usuario si perdió o ganó.
 
-#### Maquinas de estados 
+#### Máquinas de estados
 #### Máquina de estados HD44780
-Para este diseño se plantea una maquina de estados que se divide en dos secciones importantes. La primera parte es la etapa de configuración del LCD tras el encendido, esta se realiza como prevención en caso de que el circuito interno que se encarga de la configuración inicial no funcione como se espera. La primera etapa inicia en POWER ON y termina en WAIT, durante este recorrido la LCD se configura de la siguiente forma:
--	operación de 8 bits
--	dos líneas
--	cursor apagado
--	incremento a la derecha del cursor
--	fuente de 5x8 puntos
-Este proceso es parte del encendido por instrucciones que se indica en la pagina 5 de la hoja de datos del HD44780. La segunda parte inicia al llegar al WAIT, a partir de acá la maquina puede tomar tres caminos, el primero es el de limpiar la pantalla, el segundo es de escritura y el ultimo de enviar el cursor a inicio (home).
+Para este diseño se plantea una máquina de estados que se divide en dos secciones importantes. La primera parte es la etapa de configuración del LCD tras el encendido; esta se realiza como prevención en caso de que el circuito interno que se encarga de la configuración inicial no funcione como se espera. La primera etapa inicia en POWER ON y termina en WAIT. Durante este recorrido, la LCD se configura de la siguiente forma:
+- Operación de 8 bits
+- Dos líneas
+- Cursor apagado
+- Incremento a la derecha del cursor
+- Fuente de 5 × 8 puntos
+
+Este proceso es parte del encendido por instrucciones que se indica en la página 5 de la hoja de datos del HD44780. La segunda parte inicia al llegar al estado WAIT; a partir de ahí, la máquina puede tomar tres caminos: limpiar la pantalla, escribir o enviar el cursor al inicio (home).
 
 <div align="center">
 <img src="./Imagenes/FSM LCD.png" width="500" height="700">
 </div>
 
-#### Máquina de estados control 
+#### Máquina de estados de control
 La siguiente máquina de estados se encarga de escribir en la interfaz la información que le envía el top, respetando los tiempos de la LCD.
 
 <div align="center">
 <img src="./Imagenes/FSM CONTROL.png" width="500" height="700">
 </div>
 
-#### Máquina de estado Top
-La siguiente maquina de estados es la que se encarga de la coordinación de todas las secciones del subsistema LCD. A continuación se muestra una breve descripción de los estados: 
+#### Máquina de estados del top
+La siguiente máquina de estados se encarga de la coordinación de todas las secciones del subsistema LCD. A continuación, se muestra una breve descripción de los estados:
 
 | ESTADO | Función |
 | :--- | :--- |
-| WAIT_INIT | Esta sección espera la finalización de la inicialización por instrucciones e inicia |
-| DIFF_CLEAR_SEND | Verifica que el módulo de control se encuentre listo y limpia la pantalla |
-| DIFF_CLEAR_WAIT | Inicializa el índice de escritura en la primera posición |
-| DIFF_CHAR_SEND | Verifica que el módulo de control se encuentre listo y configura el envío al LCD del carácter correspondiente |
-| DIFF_CHAR_WAIT | Una vez completado el envío del carácter anterior, verifica que no se haya terminado de escribir la palabra y selecciona el siguiente carácter a enviar. En caso de haber terminado, se continúa con el flujo de la partida |
+| WAIT_INIT | Esta sección espera la finalización de la inicialización por instrucciones e inicia. |
+| DIFF_CLEAR_SEND | Verifica que el módulo de control se encuentre listo y limpia la pantalla. |
+| DIFF_CLEAR_WAIT | Inicializa el índice de escritura en la primera posición. |
+| DIFF_CHAR_SEND | Verifica que el módulo de control se encuentre listo y configura el envío al LCD del carácter correspondiente. |
+| DIFF_CHAR_WAIT | Una vez completado el envío del carácter anterior, verifica que no se haya terminado de escribir la palabra y selecciona el siguiente carácter a enviar. En caso de haber terminado, se continúa con el flujo de la partida. |
 | SELECT_WAIT | Espera el inicio de la partida o el cambio de selección de dificultad |
 | GAME_CLEAR_SEND | Verifica que el módulo de control se encuentre listo y limpia la pantalla |
 | GAME_CLEAR_WAIT | Espera a que finalice la limpieza |
@@ -603,9 +690,9 @@ La siguiente maquina de estados es la que se encarga de la coordinación de toda
 <img src="./Imagenes/FSM TOP.png" width="500" height="500">
 </div>
 
-#### Nivel  1
+#### Nivel 1
 Objetivo: El subsistema de LCD debe recibir las entradas necesarias para cumplir con las funciones que permiten mostrar en la pantalla la dificultad, los intentos, los guiones, las letras acertadas y el resultado de la partida, en este nivel se consideran las entradas y salidas del subsistema como se muestra en la imagen.
-Explicación general: para la primera etapa de elección de dificultad el sistema general deberá proveer al subsistema LCD con el estado actual de la dificultad, esto para que el periférico puede mostrar las opciones a elegir. Una vez inicia el juego es necesaria información relacionada a la palabra como el largo y las letras acertadas, también se recibe información de los fallos que cometa el usuario y una señal de inicio. Finalmente, se le comunica al subsistema si el usuario gano o perdió. Esta información deberá ser procesada y convertida en un bus de datos o comandos para ser enviado al LCD junto a un pulso de enable. 
+Explicación general: para la primera etapa de elección de dificultad el sistema general deberá proveer al subsistema LCD con el estado actual de la dificultad, para que el periférico pueda mostrar las opciones a elegir. Una vez iniciado el juego, es necesaria información relacionada con la palabra, como el largo y las letras acertadas; también se recibe información de los fallos que cometa el usuario y una señal de inicio. Finalmente, se le comunica al subsistema si el usuario ganó o perdió. Esta información deberá procesarse y convertirse en un bus de datos o comandos para enviarse al LCD junto a un pulso de enable.
 
 <div align="center">
 <img src="./Imagenes/Primer nivel LCD.png" width="500" height="500">
@@ -619,21 +706,21 @@ Para el nivel 2 se muestra un diagrama simplificado del nivel 3 puesto que sus o
 </div>
 
 #### Nivel 3
-Objetivo: el subsistema debe procesar las entradas de forma que se sea capaz de mostrar opciones de juego, el flujo de este y el resultado final, además, se solicita que este tenga una interfaz de 32 bits que permita la lectura y escritura según el registro seleccionado. El subsistema también debe lograr respetar los tiempos de ejecución de instrucciones de la pantalla.
-Explicación general: este subsistema esta conformado por varias máquinas de estados las cuales se explican más a detalle en la sección anterior. En conjunto se encargan del procesamiento y control de los datos para que puedan ser enviados a la salida, ordenando y coordinando la información que necesita la LCD para procesar datos e instrucciones. 
+Objetivo: el subsistema debe procesar las entradas de forma que pueda mostrar opciones de juego, el flujo de este y el resultado final. Además, se solicita que tenga una interfaz de 32 bits que permita la lectura y escritura según el registro seleccionado. El subsistema también debe respetar los tiempos de ejecución de instrucciones de la pantalla.
+Explicación general: este subsistema está conformado por varias máquinas de estados, las cuales se explican más a detalle en la sección anterior. En conjunto, se encargan del procesamiento y control de los datos para que puedan ser enviados a la salida, ordenando y coordinando la información que necesita la LCD para procesar datos e instrucciones.
 
 <div align="center">
 <img src="./Imagenes/Tercer nivel LCD.png" width="500" height="700">
 </div>
 
 #### Nivel 4
-##### Modulo Top
-Este modulo se encarga de recibir las entradas del sistema del juego y pasarlas a la pantalla carácter por carácter, también se encarga de enviar la información al controlador para que se realice posteriormente la espera entre instrucciones. Este modulo decide cuando y que se realizara posteriormente, ya que sigue el flujo del juego desde la selección de dificultada hasta la muestra de resultado.
-##### Modulo FSM
-El siguiente modulo se encarga de la inicialización por instrucciones del dispositivo y de realizar la espera entre instrucciones, además de que las recibe desde la interfaz y las envía al modulo top. Este puede recibir instrucciones de borrado de pantalla, escritura y regresar el cursor a inicio, también inicializa los contadores para que generen una señal enable. Al ser una FSM su diseño se baso principalmente en las instrucciones y funcionalidad mostrada en la hoja de datos.
-##### Modulo control 
-Este modulo se encarga de empaquetar la información en registros de 32 bits para ser enviados a la interfaz, además de controlar sus entradas como el addr o el write_enable. Este recibe las instrucciones o datos del modulo top y coordina su almacenamiento en los registros. También se comunica con la interfaz para cerciorarse de que se puede continuar con la escritura.
-##### Módulo interfaz
+##### Módulo Top
+Este módulo se encarga de recibir las entradas del sistema del juego y pasarlas a la pantalla carácter por carácter; también se encarga de enviar la información al controlador para que se realice posteriormente la espera entre instrucciones. Este módulo decide cuándo y qué se realizará, ya que sigue el flujo del juego desde la selección de dificultad hasta la muestra del resultado.
+##### Módulo FSM
+El siguiente módulo se encarga de la inicialización por instrucciones del dispositivo y de realizar la espera entre instrucciones; además, las recibe desde la interfaz y las envía al módulo top. Este puede recibir instrucciones de borrado de pantalla y escritura, y regresar el cursor al inicio. También inicializa los contadores para que generen una señal enable. Al ser una FSM, su diseño se basó principalmente en las instrucciones y la funcionalidad mostrada en la hoja de datos.
+##### Módulo de control
+Este módulo se encarga de empaquetar la información en registros de 32 bits para enviarlos a la interfaz, además de controlar sus entradas, como `addr` o `write_enable`. Recibe las instrucciones o los datos del módulo top y coordina su almacenamiento en los registros. También se comunica con la interfaz para cerciorarse de que se puede continuar con la escritura.
+##### Módulo de interfaz
 Este módulo permite la lectura y escritura de los registros para conectar el módulo de control con la FSM. Para realizar estas operaciones se utiliza la dirección addr, que permite seleccionar el registro correspondiente, mientras que las señales de escritura y los datos determinan la operación que se desea realizar.
 
 <div align="center">
