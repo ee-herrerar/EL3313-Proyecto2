@@ -446,9 +446,12 @@ Para establecer el enlace de comunicación bidireccional entre la FPGA y la PC (
 ---
 
 #### UART_GENERADOR_BAUDIOS
-Entradas: clk y reset
 
-Salidas: s_tick
+Entradas: 
+clk y reset
+
+Salidas: 
+s_tick
 
 Genera el pulso utilizado para la temporalización de los módulos de transmisión y recepción de la UART, utilizando específicamente 115200 baudios. 
 
